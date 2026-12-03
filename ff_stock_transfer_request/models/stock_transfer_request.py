@@ -453,6 +453,15 @@ class StockTransferRequestLine(models.Model):
     awaiting_receipt = fields.Float(compute='_compute_quantities', string='Awaiting Receipt', digits='Product Unit')
     has_discrepancy = fields.Boolean(compute='_compute_quantities')
 
+    def write(self, vals):
+        if not self.env.su and any(line.request_id.state != 'draft' for line in self):
+            raise UserError(_('Request lines can only be changed while the request is in draft.'))
+        if not self.env.su and vals.get('request_id'):
+            target_request = self.env['ff.stock.transfer.request'].browse(vals['request_id']).exists()
+            if target_request:
+                target_request.check_access('write')
+        return super().write(vals)
+
     @api.onchange('product_id')
     def _onchange_product_id(self):
         for line in self:

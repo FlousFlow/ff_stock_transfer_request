@@ -1,5 +1,5 @@
 from odoo import Command
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -52,3 +52,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertTrue(request.message_ids.filtered(
             lambda message: "Request submitted for warehouse preparation." in message.body
         ))
+
+        line = request.line_ids.with_user(user)
+        self.assertTrue(line.has_access("write"))
+        self.assertEqual(line.web_read({"requested_qty": {}})[0]["requested_qty"], 1)
+        with self.assertRaisesRegex(UserError, "only be changed while the request is in draft"):
+            line.write({"requested_qty": 2})
