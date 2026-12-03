@@ -1,5 +1,12 @@
 # Odoo 20 Engineering Log
 
+## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.12
+
+- **Scope:** Ensure the new insufficient-stock validation is translated in Arabic.
+- **Finding:** Odoo 20 only loads Python code terms marked with `odoo-python` in the PO comments; the newly added entry lacked that marker.
+- **Change:** Marked the term as an Odoo Python translation and bumped the addon version so both databases can load the corrected translation catalog.
+- **Tests:** The PO reader and code translation cache resolve the Arabic term; the insufficient-stock regression asserts the Arabic validation text. Focused Odoo 20 suite: 8 post-test methods / 12 total cases, 0 failures, 0 errors. `msgfmt --check --check-format` and `git diff --check` pass. Both upgrades are pending.
+
 ## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.11
 
 - **Scope:** Diagnosed the generic validation dialog shown while shipping request `STR/2026/00003`.

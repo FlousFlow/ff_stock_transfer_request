@@ -1268,6 +1268,7 @@ msgid "Shipment quantities cannot be negative."
 msgstr "لا يمكن أن تكون كميات الشحن سالبة."
 
 #. module: ff_stock_transfer_request
+#. odoo-python
 #: code:models/stock_transfer_request.py:1
 msgid "Only %(available)s %(uom)s of %(product)s are available in the source warehouse. You entered %(requested)s. Reduce the shipment quantity or replenish stock."
 msgstr "المتاح من %(product)s في مخزن المصدر هو %(available)s %(uom)s فقط، بينما أدخلت %(requested)s. قلل كمية الشحن أو زوّد المخزون."

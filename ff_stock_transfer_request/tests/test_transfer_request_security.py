@@ -334,8 +334,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
         })
         request.with_user(requester).action_submit()
 
-        with self.assertRaisesRegex(ValidationError, 'available in the source warehouse'):
-            request.with_user(manager)._ship_quantities({product: 5})
+        with self.assertRaisesRegex(ValidationError, 'المتاح'):
+            request.with_user(manager).with_context(lang='ar_001')._ship_quantities({product: 5})
         self.assertFalse(request.sudo().picking_ids)
 
     def test_standard_transfer_menus_are_hidden_only_for_addon_users(self):
