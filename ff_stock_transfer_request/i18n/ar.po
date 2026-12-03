@@ -1071,3 +1071,203 @@ msgstr "مخزن المصدر الافتراضي لطلبات تحويل الم�
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 msgid "Optional transit location. If empty, the company internal transit location is used."
 msgstr "موقع عبور اختياري. إذا تُرك فارغاً، فسيُستخدم موقع العبور الداخلي للشركة."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_pos_config__transfer_request_user_ids
+msgid "Transfer Request Users"
+msgstr "مستخدمو طلبات التحويل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_pos_config__transfer_request_receiver_ids
+msgid "Transfer Request Receivers"
+msgstr "مستلمو طلبات التحويل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_warehouse__transfer_request_officer_ids
+msgid "Transfer Request Officers"
+msgstr "مسؤولو طلبات التحويل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__receipt_discrepancy_reason
+msgid "Receipt Discrepancy"
+msgstr "سبب فرق الاستلام"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__receipt_confirmed
+msgid "Receipt Confirmed"
+msgstr "تم تأكيد الاستلام"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__discrepancy_reason
+msgid "Discrepancy Reason"
+msgstr "سبب الفرق"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_pos_config__transfer_request_user_ids
+msgid "Users allowed to create branch requests and confirm receipts for this POS branch."
+msgstr "المستخدمون المسموح لهم بإنشاء طلبات الفرع وتأكيد استلام التحويلات لنقطة البيع هذه."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_pos_config__transfer_request_receiver_ids
+msgid "Users responsible for confirming deliveries at this POS branch."
+msgstr "المستخدمون المسؤولون عن تأكيد استلام الشحنات في نقطة البيع هذه."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_stock_warehouse__transfer_request_officer_ids
+msgid "Users allowed to review, ship, or decline requests sourced from this warehouse."
+msgstr "المستخدمون المسموح لهم بمراجعة الطلبات أو شحنها أو رفضها من هذا المخزن."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Add a reason when the received quantities differ from the shipment."
+msgstr "أضف سبباً عندما تختلف الكميات المستلمة عن الكميات المشحونة."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Receipt quantities cannot be negative."
+msgstr "لا يمكن أن تكون كميات الاستلام سالبة."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "This request no longer has an open receipt to confirm."
+msgstr "لم يعد لهذا الطلب استلام مفتوح للتأكيد."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Receipt was confirmed with no quantities received."
+msgstr "تم تأكيد الاستلام دون استلام أي كميات."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Discrepancy: %s"
+msgstr "الفرق: %s"
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "No shipment lines are available to confirm."
+msgstr "لا توجد بنود شحن متاحة للتأكيد."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "You are not assigned to the selected point of sale."
+msgstr "أنت غير مكلّف بنقطة البيع المحددة."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "You are not assigned to this operation at the selected point of sale."
+msgstr "أنت غير مكلّف بهذه العملية في نقطة البيع المحددة."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "The source warehouse is controlled by the configured main warehouse."
+msgstr "مخزن المصدر يُحدد من إعداد المخزن الرئيسي."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Select the destination branch point of sale before submitting this request."
+msgstr "حدد نقطة بيع الفرع المستلم قبل إرسال هذا الطلب."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "A product can only appear once on a transfer request."
+msgstr "لا يمكن إضافة المنتج أكثر من مرة في طلب التحويل نفسه."
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.pos_config_view_form_transfer_request
+msgid "Add users who can create branch requests"
+msgstr "أضف المستخدمين المسموح لهم بإنشاء طلبات الفرع"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.pos_config_view_form_transfer_request
+msgid "Add branch staff who confirm receipts"
+msgstr "أضف موظفي الفرع المسؤولين عن تأكيد الاستلام"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.stock_warehouse_view_form_transfer_request
+msgid "Add staff who prepare requests from this warehouse"
+msgstr "أضف الموظفين المسؤولين عن تجهيز الطلبات من هذا المخزن"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Required if received quantities differ from the shipment"
+msgstr "مطلوب إذا اختلفت الكميات المستلمة عن المشحونة"
+
+#. module: ff_stock_transfer_request
+#: selection:ff.stock.transfer.request,state:0
+msgid "Declined"
+msgstr "مرفوض"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__decline_reason
+msgid "Decline Reason"
+msgstr "سبب الرفض"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Decline Request"
+msgstr "رفض الطلب"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_decline_wizard_form
+msgid "Decline Transfer Request"
+msgstr "رفض طلب التحويل"
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "A reason is required to decline a transfer request."
+msgstr "يجب إدخال سبب لرفض طلب التحويل."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Only submitted requests can be declined."
+msgstr "يمكن رفض الطلبات المرسلة فقط."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "A request cannot be declined after a shipment has been completed."
+msgstr "لا يمكن رفض الطلب بعد إتمام الشحن."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Request declined. Reason: %s"
+msgstr "تم رفض الطلب. السبب: %s"
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Configure the main source warehouse for this company before creating requests."
+msgstr "اضبط مخزن المصدر الرئيسي لهذه الشركة قبل إنشاء الطلبات."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Workflow and warehouse fields can only be changed by the request actions."
+msgstr "لا يمكن تغيير حقول سير العمل والمخازن إلا من خلال إجراءات الطلب."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "You can only update branch request details while the request is in draft."
+msgstr "يمكنك تعديل بيانات طلب الفرع أثناء وجوده في حالة المسودة فقط."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Only draft requests can be edited."
+msgstr "يمكن تعديل الطلبات الموجودة في حالة المسودة فقط."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "A branch point of sale is required for transfer requests."
+msgstr "يجب تحديد نقطة بيع للفرع في طلب التحويل."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Only products on this request can be shipped."
+msgstr "يمكن شحن المنتجات المدرجة في هذا الطلب فقط."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Shipment quantities cannot be negative."
+msgstr "لا يمكن أن تكون كميات الشحن سالبة."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
+msgid "Only products on this request can be received."
+msgstr "يمكن استلام المنتجات المدرجة في هذا الطلب فقط."

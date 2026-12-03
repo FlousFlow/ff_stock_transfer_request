@@ -1,82 +1,41 @@
 # FF Stock Transfer Request
 
-`ff_stock_transfer_request` adds a controlled branch replenishment request workflow to Odoo 20 Community.
-
-The addon is deliberately a workflow layer over native `stock.picking`, `stock.move`, reservations, validation, transit locations and traceability. It does not write `stock.quant` or fabricate inventory/accounting entries.
-
-## Setup
-
-1. Install the addon with Inventory and Sales/Inventory installed (the latter provides `res.users.property_warehouse_id`).
-2. Configure Inventory settings → Stock Transfer Requests → Main Source Warehouse.
-3. Set each user's standard Default Warehouse. This is used for destination authorization and source-warehouse officer authorization.
-4. Configure inter-warehouse routes/transit in standard Inventory configuration when route automation is required. The addon uses the company internal transit location by default.
-5. Assign the addon groups: Request User, Warehouse Officer, Receiving User and Warehouse Manager.
+`ff_stock_transfer_request` adds a controlled branch replenishment workflow to Odoo 20 Community. It uses the native stock picking, moves, reservations, validation, and transit location for every physical stock movement. It does not modify Odoo core or write stock quants directly.
 
 ## Workflow
 
-Requesters submit products and quantities. Officers enter actual shipment quantities in the request wizard; Odoo reserves and validates a native shipment to transit. Receivers enter actual quantities and Odoo validates a native receipt from transit. Repeated batches remain linked to the original request, and all operational totals are computed from done stock moves.
+1. A branch requester creates a request and selects an authorized POS branch. Its destination warehouse is derived from the standard POS stock configuration.
+2. A source-warehouse officer reviews the request and ships the full requested amount or a smaller final amount. The officer can decline before shipment and must enter a reason.
+3. The addon creates and validates a native shipment from the configured main warehouse to transit. It sends an Odoo activity to the receiving users assigned to that POS.
+4. A receiver records the actual quantities received. If they differ from the shipment, the receiver must enter a reason. The addon creates a native receipt for the actual quantity and closes the receipt decision.
+5. Requested, shipped, received, pending, and discrepancy quantities remain visible on the request; each linked picking is traceable.
 
-Tracked products that require lot/serial details are intentionally left to Odoo's native picking validation. Open the linked picking from the request, complete tracking details, and validate it there.
+Requests may use products with lots or serial numbers. When Odoo requires tracking details, the linked native picking must be completed and validated through the standard inventory workflow.
 
-## Security
+## Configuration
 
-Warehouse access is checked server-side on every workflow method. Record rules provide company isolation and warehouse-scoped visibility, but they are not the only authorization boundary.
+1. Install the addon. Dependencies are `stock`, `point_of_sale`, `pos_stock`, and `mail`.
+2. In Inventory settings → Stock Transfer Requests, select the main source warehouse and optional transit location for the current company.
+3. On the source warehouse, assign **Transfer Request Officers**. They can review, ship, and decline requests from that warehouse.
+4. On each Point of Sale configuration, assign **Transfer Request Users** and **Transfer Request Receivers**. These lists work even when staff have no Odoo Default Warehouse set.
+5. Assign each employee the matching addon role under Users → Access Rights: Request User, Warehouse Officer, Receiving User, or Warehouse Manager.
 
-## Features
+The addon roles stay separate from general Inventory roles. Addon users have only the stock operation permissions needed for linked requests. The standard Transfers menus are hidden for users with any addon role; standard Inventory menus remain available to other users. This changes menu visibility only and preserves Odoo's stock models and native operations.
 
-- Request products and quantities from an authorized destination warehouse.
-- Submit, ship, receive, and complete requests with a clear status bar.
-- Create native shipment and receipt pickings from guided wizards.
-- Record actual shipped and received quantities, not only requested quantities.
-- Show every linked shipment, receipt, and return in the Stock Operations smart tab.
-- Calculate net received quantities after completed returns.
-- Reorder a completed request manually or automatically through the daily replenishment cron.
-- Keep module roles independent from standard Inventory user/manager roles.
-- Apply company and warehouse checks on the server for every workflow action.
-- Include Arabic translations for workflow labels, security groups, menus, statuses, and fields.
+## Security and data preservation
 
-## Workflow
+- Server-side checks and record rules scope requesters and receivers to POS assignments and officers to their configured source warehouse.
+- New requests always use that company's configured main warehouse as their source; creating a request is blocked until one is configured, and a client cannot submit from an arbitrary warehouse.
+- Historical requests remain valid without a POS link. Upgrade migration assigns a POS only when there is one unambiguous active POS for the destination warehouse, and migrates old default-warehouse assignments to the new explicit mappings.
+- Actual received quantities are validated against shipped quantities. A discrepancy reason is required when there is a shortage or overage. Unreceived stock remains in the transit location for follow-up; the addon does not silently scrap stock or post an accounting adjustment.
+- Product requests cannot contain duplicate product lines.
 
-1. A branch requester creates a request and adds products with requested quantities.
-2. The request is submitted for warehouse processing.
-3. A warehouse officer prepares the shipment and enters actual quantities to ship.
-4. Odoo reserves and validates a native shipment from the source warehouse to transit.
-5. A receiving user confirms the actual quantity received at the destination warehouse.
-6. Odoo validates the native receipt and updates request totals and status.
-7. Any return picking remains linked to the request and reduces net received quantity.
+## Verification
 
-The **Reorder** action creates a new draft request with the remaining product lines. The scheduled replenishment job only creates draft requests for review; it never ships stock silently.
-
-## Installation
-
-1. Install Odoo 20 Community with `stock`, `sale_stock`, and `mail` available.
-2. Copy `ff_stock_transfer_request` to an addons path and update the Apps list.
-3. Install **Stock Transfer Requests** from Apps.
-4. Open Inventory settings and configure the main source warehouse.
-5. Set each user's standard Default Warehouse. This determines destination authorization and source-warehouse responsibility.
-6. Assign one or more module roles under Users → Access Rights:
-   - Transfer Request User
-   - Transfer Request Warehouse Officer
-   - Transfer Request Receiving User
-   - Transfer Request Warehouse Manager
-
-The module roles are intentionally separate from standard Inventory roles. Users can work on authorized requests without unrestricted access to Inventory menus or arbitrary stock operations.
-
-## Configuration notes
-
-- Configure the standard Odoo transit location and routes when your warehouse flow requires them.
-- Products requiring lots or serial numbers must be completed using Odoo's native tracking controls on the linked picking.
-- Multi-company and warehouse restrictions are enforced server-side; test the assigned warehouse on each role before go-live.
+The automated suite covers unassigned staff mapped through POS, unauthorized POS selection, requester draft submission, warehouse officer assignment, partial shipment, native shipment and receipt pickings, activities to warehouse and branch users, discrepancy closure, mandatory decline reason, and module-scoped hiding of the standard Transfers menu.
 
 ## Compatibility
 
 - Odoo: 20.0 Community
 - License: LGPL-3
-- Dependencies: `stock`, `sale_stock`, `mail`
 - Maintainer: Flous Flow — https://flousflow.com
-
-## Known boundaries
-
-- Physical barcode scanners, carrier integrations, and automated route strategies are provided by standard Odoo or separate addons.
-- The automatic reorder job creates drafts only and requires warehouse approval.
-- Apps Store review, external hosting, and production-load testing must be completed for the target deployment separately.

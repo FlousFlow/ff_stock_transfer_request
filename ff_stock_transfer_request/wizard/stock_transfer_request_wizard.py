@@ -61,6 +61,7 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
     _description = 'Confirm Stock Transfer Request Receipt'
 
     request_id = fields.Many2one('ff.stock.transfer.request', string='Request', required=True, readonly=True)
+    discrepancy_reason = fields.Text(string='Discrepancy Reason')
     line_ids = fields.One2many('ff.stock.transfer.receive.wizard.line', 'wizard_id', string='Line')
 
     @api.model
@@ -79,18 +80,10 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
 
     def action_receive(self):
         self.ensure_one()
-        quantities = {line.product_id: line.quantity for line in self.line_ids if line.product_id and line.quantity > 0}
-        if not quantities:
-            request = self.request_id
-            shipped, received = request._done_qty_by_product('ship'), request._done_qty_by_product('receive')
-            quantities = {
-                line.product_id: max(shipped.get(line.product_id.id, 0.0) - received.get(line.product_id.id, 0.0), 0.0)
-                for line in request.line_ids
-            }
-            quantities = {product: qty for product, qty in quantities.items() if qty > 0}
-        if not quantities:
-            raise ValidationError(_('Enter at least one positive receipt quantity.'))
-        self.request_id._receive_quantities(quantities)
+        if not self.line_ids:
+            raise ValidationError(_('No shipment lines are available to confirm.'))
+        quantities = {line.product_id: line.quantity for line in self.line_ids if line.product_id}
+        self.request_id._receive_quantities(quantities, self.discrepancy_reason)
         return {'type': 'ir.actions.act_window_close'}
 
 

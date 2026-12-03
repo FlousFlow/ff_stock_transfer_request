@@ -1,20 +1,42 @@
 from odoo import Command
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
 @tagged("post_install", "-at_install")
 class TestStockTransferRequestSecurity(TransactionCase):
+    def _create_pos(self, warehouse, name, requesters=None, receivers=None):
+        company = warehouse.company_id
+        bank_journal = self.env['account.journal'].search([
+            ('company_id', '=', company.id), ('type', '=', 'bank'),
+        ], limit=1)
+        if not bank_journal:
+            bank_journal = self.env['account.journal'].create({
+                'name': 'Transfer Request Test Bank',
+                'code': 'TRB',
+                'type': 'bank',
+                'company_id': company.id,
+            })
+        return self.env['pos.config'].create({
+            'name': name,
+            'company_id': company.id,
+            'picking_type_id': warehouse.pos_type_id.id,
+            'transfer_request_user_ids': [Command.set(requesters.ids)] if requesters else [],
+            'transfer_request_receiver_ids': [Command.set(receivers.ids)] if receivers else [],
+        })
+
     def test_request_user_can_submit_draft_request_and_post_chatter(self):
         company = self.env.company
         source = self.env["stock.warehouse"].search(
             [("company_id", "=", company.id)], limit=1
         )
+        company.ff_transfer_request_main_warehouse_id = source
         destination = self.env["stock.warehouse"].create({
             "name": "Transfer Request Test Warehouse",
             "code": "TRT",
             "company_id": company.id,
         })
+        destination._create_missing_pos_picking_types()
         user = self.env["res.users"].create({
             "name": "Transfer Request Test User",
             "login": "transfer-request-test-user",
@@ -24,8 +46,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
                 self.env.ref("base.group_user").id,
                 self.env.ref("ff_stock_transfer_request.group_transfer_request_user").id,
             ])],
-            "property_warehouse_id": destination.id,
         })
+        pos = self._create_pos(destination, "Transfer Request Test POS", requesters=user)
         product = self.env["product.product"].create({
             "name": "Transfer Request Test Product",
             "is_storable": True,
@@ -34,13 +56,21 @@ class TestStockTransferRequestSecurity(TransactionCase):
             "company_id": company.id,
             "user_id": user.id,
             "source_warehouse_id": source.id,
-            "destination_warehouse_id": destination.id,
+            "pos_config_id": pos.id,
             "line_ids": [Command.create({
                 "product_id": product.id,
                 "uom_id": product.uom_id.id,
                 "requested_qty": 1,
             })],
         })
+        other_pos = self._create_pos(destination, "Unauthorized Transfer Test POS")
+        with self.assertRaises(AccessError):
+            request.with_user(user).write({'pos_config_id': other_pos.id})
+        other_source = self.env['stock.warehouse'].create({
+            'name': 'Unauthorized Source Warehouse', 'code': 'USW', 'company_id': company.id,
+        })
+        with self.assertRaises(AccessError):
+            request.with_user(user).write({'source_warehouse_id': other_source.id})
 
         try:
             request.with_user(user).action_submit()
@@ -48,6 +78,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
             self.fail(f"Submitting a draft request should allow its chatter post: {error}")
 
         self.assertEqual(request.state, "submitted")
+        self.assertEqual(request.destination_warehouse_id, destination)
         self.assertEqual(request.submitted_by, user)
         self.assertTrue(request.message_ids.filtered(
             lambda message: "Request submitted for warehouse preparation." in message.body
@@ -62,3 +93,184 @@ class TestStockTransferRequestSecurity(TransactionCase):
         line.write({"product_id": product.id, "uom_id": product.uom_id.id})
         with self.assertRaisesRegex(UserError, "only be changed while the request is in draft"):
             line.write({"requested_qty": 2})
+
+    def test_requester_cannot_choose_a_pos_they_are_not_assigned_to(self):
+        company = self.env.company
+        warehouse = self.env["stock.warehouse"].create({
+            "name": "Unassigned Transfer Test Warehouse",
+            "code": "UTW",
+            "company_id": company.id,
+        })
+        self.env.company.ff_transfer_request_main_warehouse_id = self.env['stock.warehouse'].search(
+            [('company_id', '=', self.env.company.id)], limit=1,
+        )
+        warehouse._create_missing_pos_picking_types()
+        user = self.env["res.users"].create({
+            "name": "Unassigned Branch Test User",
+            "login": "unassigned-branch-transfer-user",
+            "company_id": company.id,
+            "company_ids": [Command.set([company.id])],
+            "group_ids": [Command.set([
+                self.env.ref("base.group_user").id,
+                self.env.ref("ff_stock_transfer_request.group_transfer_request_user").id,
+            ])],
+        })
+        pos = self._create_pos(warehouse, "Unassigned Transfer Test POS")
+
+        with self.assertRaises(AccessError):
+            self.env["ff.stock.transfer.request"].with_user(user).create({
+                "company_id": company.id,
+                "pos_config_id": pos.id,
+            })
+
+    def test_partial_shipment_and_actual_receipt_use_native_stock_moves(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Partial Transfer Destination', 'code': 'PTD', 'company_id': company.id,
+        })
+        destination._create_missing_pos_picking_types()
+
+        def make_user(name, login, group_xmlids):
+            values = {
+                'name': name,
+                'login': login,
+                'company_id': company.id,
+                'company_ids': [Command.set([company.id])],
+                'group_ids': [Command.set([
+                    self.env.ref('base.group_user').id,
+                    *(self.env.ref(xmlid).id for xmlid in group_xmlids),
+                ])],
+            }
+            return self.env['res.users'].create(values)
+
+        requester = make_user(
+            'Partial Transfer Requester', 'partial-transfer-requester',
+            ['ff_stock_transfer_request.group_transfer_request_user'],
+        )
+        officer = make_user(
+            'Main Warehouse Officer', 'partial-transfer-officer',
+            ['ff_stock_transfer_request.group_transfer_request_officer'],
+        )
+        self.assertTrue(officer.has_group('ff_stock_transfer_request.group_transfer_request_officer'))
+        source.write({'transfer_request_officer_ids': [Command.link(officer.id)]})
+        receiver = make_user(
+            'Branch Receiver', 'partial-transfer-receiver',
+            ['ff_stock_transfer_request.group_transfer_request_receiver'],
+        )
+        pos = self._create_pos(
+            destination, 'Partial Transfer POS', requesters=requester, receivers=receiver,
+        )
+        product = self.env['product.product'].create({
+            'name': 'Partial Transfer Test Product', 'is_storable': True,
+        })
+        self.env['stock.quant']._update_available_quantity(product, source.lot_stock_id, 10)
+        request = self.env['ff.stock.transfer.request'].with_user(requester).create({
+            'company_id': company.id,
+            'source_warehouse_id': source.id,
+            'pos_config_id': pos.id,
+            'line_ids': [Command.create({
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 5,
+            })],
+        })
+        self.assertIn(officer, request._warehouse_officers())
+        request.with_user(requester).action_submit()
+
+        self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == officer))
+        shipment = request.with_user(officer)._ship_quantities({product: 3})
+        request.invalidate_recordset()
+        self.assertEqual(shipment.state, 'done')
+        self.assertEqual(request.state, 'awaiting_receipt')
+        self.assertEqual(request.total_shipped_qty, 3)
+        self.assertEqual(request.pending_ship_qty, 2)
+        self.assertTrue(request.has_discrepancy)
+        self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == receiver))
+
+        with self.assertRaisesRegex(ValidationError, 'reason when the received quantities differ'):
+            request.with_user(receiver)._receive_quantities({product: 2})
+        receipt = request.with_user(receiver)._receive_quantities(
+            {product: 2}, 'One unit was missing at the branch.'
+        )
+        request.invalidate_recordset()
+        self.assertEqual(receipt.state, 'done')
+        self.assertEqual(request.state, 'completed')
+        self.assertEqual(request.total_received_qty, 2)
+        self.assertEqual(request.pending_receipt_qty, 1)
+        self.assertTrue(request.has_discrepancy)
+        self.assertEqual(request.receipt_discrepancy_reason, 'One unit was missing at the branch.')
+
+    def test_warehouse_officer_can_decline_only_with_a_reason(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Decline Test Destination', 'code': 'DTD', 'company_id': company.id,
+        })
+        destination._create_missing_pos_picking_types()
+        requester = self.env['res.users'].create({
+            'name': 'Decline Requester', 'login': 'decline-requester',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id,
+            ])],
+        })
+        officer = self.env['res.users'].create({
+            'name': 'Decline Officer', 'login': 'decline-officer',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_officer').id,
+            ])],
+        })
+        source.write({'transfer_request_officer_ids': [Command.link(officer.id)]})
+        receiver = self.env['res.users'].create({
+            'name': 'Decline Receiver', 'login': 'decline-receiver',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_receiver').id,
+            ])],
+        })
+        pos = self._create_pos(destination, 'Decline Test POS', requester, receiver)
+        product = self.env['product.product'].create({
+            'name': 'Decline Transfer Test Product', 'is_storable': True,
+        })
+        request = self.env['ff.stock.transfer.request'].with_user(requester).create({
+            'company_id': company.id, 'source_warehouse_id': source.id, 'pos_config_id': pos.id,
+            'line_ids': [Command.create({
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 1,
+            })],
+        })
+        request.with_user(requester).action_submit()
+        with self.assertRaisesRegex(ValidationError, 'reason is required'):
+            request.with_user(officer).action_decline(' ')
+        request.with_user(officer).action_decline('The product is temporarily unavailable.')
+        request.invalidate_recordset()
+        self.assertEqual(request.state, 'declined')
+        self.assertEqual(request.decline_reason, 'The product is temporarily unavailable.')
+
+    def test_standard_transfer_menus_are_hidden_only_for_addon_users(self):
+        company = self.env.company
+        transfer_user = self.env['res.users'].create({
+            'name': 'Transfer Menu User', 'login': 'transfer-menu-user',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('stock.group_stock_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id,
+            ])],
+        })
+        stock_user = self.env['res.users'].create({
+            'name': 'Regular Stock User', 'login': 'regular-stock-user',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('stock.group_stock_user').id,
+            ])],
+        })
+        transfer_menu = self.env.ref('stock.menu_stock_transfers')
+        Menu = self.env['ir.ui.menu']
+        self.assertNotIn(transfer_menu.id, Menu.with_user(transfer_user)._visible_menu_ids())
+        self.assertIn(transfer_menu.id, Menu.with_user(stock_user)._visible_menu_ids())

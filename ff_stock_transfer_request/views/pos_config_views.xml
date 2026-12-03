@@ -1,0 +1,21 @@
+<odoo>
+    <record id="pos_config_view_form_transfer_request" model="ir.ui.view">
+        <field name="name">pos.config.form.transfer.request.users</field>
+        <field name="model">pos.config</field>
+        <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="transfer_request_user_ids"
+                       widget="many2many_tags"
+                       groups="ff_stock_transfer_request.group_transfer_request_manager"
+                       options="{'no_create': True}"
+                       placeholder="Add users who can create branch requests"/>
+                <field name="transfer_request_receiver_ids"
+                       widget="many2many_tags"
+                       groups="ff_stock_transfer_request.group_transfer_request_manager"
+                       options="{'no_create': True}"
+                       placeholder="Add branch staff who confirm receipts"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

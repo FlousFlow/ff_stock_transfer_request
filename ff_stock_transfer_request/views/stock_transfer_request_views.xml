@@ -26,11 +26,12 @@
             <form string="Stock Transfer Request">
                 <header>
                     <button name="action_submit" type="object" string="Submit Request" class="btn-primary" invisible="state != 'draft'"/>
-                    <button name="action_prepare_ship" type="object" string="Prepare &amp; Ship" class="btn-primary" invisible="state not in ('submitted', 'partially_shipped')" groups="ff_stock_transfer_request.group_transfer_request_officer"/>
+                    <button name="action_prepare_ship" type="object" string="Prepare &amp; Ship" class="btn-primary" invisible="state != 'submitted'" groups="ff_stock_transfer_request.group_transfer_request_officer"/>
                     <button name="action_confirm_receipt" type="object" string="Confirm Receipt" class="btn-primary" invisible="state not in ('awaiting_receipt', 'partially_received')" groups="ff_stock_transfer_request.group_transfer_request_receiver"/>
                     <button name="action_reorder" type="object" string="Reorder" class="btn-secondary" invisible="state != 'completed'" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_manager"/>
-                    <button name="action_cancel" type="object" string="Cancel" invisible="state in ('completed', 'cancelled')" groups="ff_stock_transfer_request.group_transfer_request_manager" confirm="Cancel this request?"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,partially_shipped,awaiting_receipt,partially_received,completed"/>
+                    <button name="action_open_decline_wizard" type="object" string="Decline Request" class="btn-secondary" invisible="state != 'submitted'" groups="ff_stock_transfer_request.group_transfer_request_officer"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state in ('completed', 'declined', 'cancelled')" groups="ff_stock_transfer_request.group_transfer_request_manager" confirm="Cancel this request?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,partially_shipped,awaiting_receipt,partially_received,completed,declined"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
@@ -53,7 +54,11 @@
                             <field name="requested_delivery_date"/>
                         </group>
                         <group>
+                            <field name="pos_config_id" readonly="state != 'draft'" options="{'no_create': True}"/>
                             <field name="source_warehouse_id"/>
+                            <field name="decline_reason" invisible="state != 'declined'"/>
+                            <field name="receipt_discrepancy_reason" invisible="not receipt_discrepancy_reason"/>
+                            <field name="receipt_confirmed" readonly="1"/>
                             <field name="destination_warehouse_id" readonly="state != 'draft'"/>
                             <field name="total_requested_qty"/>
                             <field name="pending_ship_qty"/>
@@ -97,10 +102,10 @@
         <field name="model">ff.stock.transfer.request</field>
         <field name="arch" type="xml">
             <search string="Stock Transfer Requests">
-                <field name="name"/><field name="user_id"/><field name="source_warehouse_id"/><field name="destination_warehouse_id"/>
+                <field name="name"/><field name="user_id"/><field name="source_warehouse_id"/>
                 <filter name="my_requests" string="My Requests" domain="[('user_id', '=', uid)]"/>
                 <filter name="pending_action" string="Requests Requiring My Action" domain="[('state', 'in', ('submitted', 'partially_shipped', 'awaiting_receipt', 'partially_received'))]"/>
-                <filter name="open" string="Open" domain="[('state', 'not in', ('completed', 'cancelled'))]"/>
+                <filter name="open" string="Open" domain="[('state', 'not in', ('completed', 'declined', 'cancelled'))]"/>
                 <group><filter name="state" string="Status" context="{'group_by': 'state'}"/><filter name="destination" string="Destination Warehouse" context="{'group_by': 'destination_warehouse_id'}"/></group>
             </search>
         </field>

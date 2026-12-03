@@ -3,23 +3,12 @@ from odoo.tests import TransactionCase, tagged
 
 @tagged("post_install", "-at_install")
 class TestStockTransferRequestSettings(TransactionCase):
-    def test_zero_and_stale_config_ids_are_empty_many2ones(self):
-        params = self.env["ir.config_parameter"].sudo()
-        params.set_int("ff_stock_transfer_request.main_warehouse_id", 0)
-        params.set_int("ff_stock_transfer_request.transit_location_id", 0)
-
-        values = self.env["res.config.settings"].default_get([
-            "ff_main_warehouse_id",
-            "ff_transit_location_id",
-        ])
-        self.assertFalse(values["ff_main_warehouse_id"])
-        self.assertFalse(values["ff_transit_location_id"])
-
-        params.set_int("ff_stock_transfer_request.main_warehouse_id", 999999999)
-        params.set_int("ff_stock_transfer_request.transit_location_id", 999999999)
-        values = self.env["res.config.settings"].default_get([
-            "ff_main_warehouse_id",
-            "ff_transit_location_id",
-        ])
-        self.assertFalse(values["ff_main_warehouse_id"])
-        self.assertFalse(values["ff_transit_location_id"])
+    def test_settings_are_company_scoped(self):
+        company = self.env.company
+        other_company = self.env['res.company'].create({'name': 'Transfer Request Other Company'})
+        warehouse = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = warehouse
+        settings = self.env['res.config.settings'].create({'company_id': company.id})
+        self.assertEqual(settings.ff_main_warehouse_id, warehouse)
+        other_settings = self.env['res.config.settings'].create({'company_id': other_company.id})
+        self.assertFalse(other_settings.ff_main_warehouse_id)
