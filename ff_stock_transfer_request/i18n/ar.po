@@ -1269,5 +1269,10 @@ msgstr "لا يمكن أن تكون كميات الشحن سالبة."
 
 #. module: ff_stock_transfer_request
 #: code:models/stock_transfer_request.py:1
+msgid "Only %(available)s %(uom)s of %(product)s are available in the source warehouse. You entered %(requested)s. Reduce the shipment quantity or replenish stock."
+msgstr "المتاح من %(product)s في مخزن المصدر هو %(available)s %(uom)s فقط، بينما أدخلت %(requested)s. قلل كمية الشحن أو زوّد المخزون."
+
+#. module: ff_stock_transfer_request
+#: code:models/stock_transfer_request.py:1
 msgid "Only products on this request can be received."
 msgstr "يمكن استلام المنتجات المدرجة في هذا الطلب فقط."

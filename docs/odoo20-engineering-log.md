@@ -1,5 +1,12 @@
 # Odoo 20 Engineering Log
 
+## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.11
+
+- **Scope:** Diagnosed the generic validation dialog shown while shipping request `STR/2026/00003`.
+- **Finding:** Product `0030034` is not lot/serial tracked and had one unit available in the source warehouse while the request and entered shipment quantity were 50. Odoo returned its standard backorder action; the addon incorrectly converted that action into a generic error.
+- **Change:** Added a source-warehouse availability check before creating an outgoing picking, with an actionable translated message reporting available and entered quantities. This keeps the request intact and lets the warehouse officer retry with a quantity that can actually be reserved.
+- **Tests:** Added a regression test asserting insufficient stock is rejected before any picking is created. Focused Odoo 20 suite: 8 post-test methods / 12 total cases, 0 failures, 0 errors. Python compilation, `msgfmt --check --check-format`, and `git diff --check` pass. Deployment is pending.
+
 ## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.10
 
 - **Scope:** Fixed a role mismatch that left warehouse managers unable to take action on submitted requests: manager-only access was enforced in Python, but shipment/decline/receipt buttons and transient wizard ACLs were limited to operational roles.

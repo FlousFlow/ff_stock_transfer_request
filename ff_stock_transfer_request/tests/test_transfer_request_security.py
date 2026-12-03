@@ -297,6 +297,47 @@ class TestStockTransferRequestSecurity(TransactionCase):
         ):
             self.assertTrue(self.env[model].with_user(manager).has_access('create'), model)
 
+    def test_shipment_above_available_stock_is_rejected_before_creating_picking(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Insufficient Stock Destination', 'code': 'ISD', 'company_id': company.id,
+        })
+        destination._create_missing_pos_picking_types()
+        manager = self.env['res.users'].create({
+            'name': 'Insufficient Stock Manager', 'login': 'insufficient-stock-manager',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_manager').id,
+            ])],
+        })
+        requester = self.env['res.users'].create({
+            'name': 'Insufficient Stock Requester', 'login': 'insufficient-stock-requester',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id,
+            ])],
+        })
+        pos = self._create_pos(destination, 'Insufficient Stock POS', requesters=requester)
+        product = self.env['product.product'].create({
+            'name': 'Insufficient Stock Test Product', 'is_storable': True,
+        })
+        self.env['stock.quant']._update_available_quantity(product, source.lot_stock_id, 1)
+        request = self.env['ff.stock.transfer.request'].with_user(requester).create({
+            'company_id': company.id, 'source_warehouse_id': source.id, 'pos_config_id': pos.id,
+            'line_ids': [Command.create({
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 5,
+            })],
+        })
+        request.with_user(requester).action_submit()
+
+        with self.assertRaisesRegex(ValidationError, 'available in the source warehouse'):
+            request.with_user(manager)._ship_quantities({product: 5})
+        self.assertFalse(request.sudo().picking_ids)
+
     def test_standard_transfer_menus_are_hidden_only_for_addon_users(self):
         company = self.env.company
         transfer_user = self.env['res.users'].create({

@@ -2,7 +2,7 @@ from collections import defaultdict
 
 from odoo import Command, api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tools.float_utils import float_compare, float_is_zero
+from odoo.tools.float_utils import float_compare, float_is_zero, float_repr
 
 
 class PosConfig(models.Model):
@@ -505,6 +505,20 @@ class StockTransferRequest(models.Model):
             outstanding = line.product_id.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0)
             if float_compare(qty, outstanding, precision_digits=6) > 0:
                 raise ValidationError(_('Shipment quantity for %s exceeds the outstanding request quantity.', product.display_name))
+            available_qty = self.env['stock.quant'].sudo()._get_available_quantity(
+                product,
+                self.source_warehouse_id.lot_stock_id,
+                allow_negative=False,
+            )
+            if float_compare(qty, available_qty, precision_digits=6) > 0:
+                raise ValidationError(_(
+                    'Only %(available)s %(uom)s of %(product)s are available in the source warehouse. '
+                    'You entered %(requested)s. Reduce the shipment quantity or replenish stock.',
+                    available=float_repr(available_qty, precision_digits=6),
+                    uom=product.uom_id.display_name,
+                    product=product.display_name,
+                    requested=float_repr(qty, precision_digits=6),
+                ))
         picking = self._prepare_picking('ship', quantities)
         self._validate_picking(picking)
         self.sudo().write({'shipped_by': self.env.uid, 'shipped_at': fields.Datetime.now()})
