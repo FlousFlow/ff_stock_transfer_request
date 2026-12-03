@@ -454,8 +454,17 @@ class StockTransferRequestLine(models.Model):
     has_discrepancy = fields.Boolean(compute='_compute_quantities')
 
     def write(self, vals):
-        if not self.env.su and any(line.request_id.state != 'draft' for line in self):
-            raise UserError(_('Request lines can only be changed while the request is in draft.'))
+        protected_fields = {'request_id', 'product_id', 'uom_id', 'requested_qty'}
+        if not self.env.su and protected_fields.intersection(vals):
+            for line in self.filtered(lambda item: item.request_id.state != 'draft'):
+                changed = any(
+                    line[field_name].id != value if field_name in {'request_id', 'product_id', 'uom_id'}
+                    else line[field_name] != value
+                    for field_name, value in vals.items()
+                    if field_name in protected_fields
+                )
+                if changed:
+                    raise UserError(_('Request lines can only be changed while the request is in draft.'))
         if not self.env.su and vals.get('request_id'):
             target_request = self.env['ff.stock.transfer.request'].browse(vals['request_id']).exists()
             if target_request:

@@ -56,5 +56,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         line = request.line_ids.with_user(user)
         self.assertTrue(line.has_access("write"))
         self.assertEqual(line.web_read({"requested_qty": {}})[0]["requested_qty"], 1)
+        # Odoo's form machinery may send unchanged x2many values while opening
+        # a submitted request. Such no-op writes must not raise a false error.
+        line.write({"requested_qty": 1})
+        line.write({"product_id": product.id, "uom_id": product.uom_id.id})
         with self.assertRaisesRegex(UserError, "only be changed while the request is in draft"):
             line.write({"requested_qty": 2})
