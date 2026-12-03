@@ -226,8 +226,10 @@ class StockTransferRequest(models.Model):
                 raise ValidationError(_('The automatic reorder interval must be greater than zero.'))
             if not record.source_warehouse_id:
                 raise UserError(_('Configure a main source warehouse in Inventory settings.'))
-            record.write({'state': 'submitted', 'submitted_by': self.env.uid, 'submitted_at': fields.Datetime.now()})
             record.message_post(body=_('Request submitted for warehouse preparation.'), subtype_xmlid='mail.mt_note')
+            # Posting on a request requires write access. Request users only have
+            # write access while the request is draft, so post before changing state.
+            record.write({'state': 'submitted', 'submitted_by': self.env.uid, 'submitted_at': fields.Datetime.now()})
         return True
 
     def _transit_location(self):
