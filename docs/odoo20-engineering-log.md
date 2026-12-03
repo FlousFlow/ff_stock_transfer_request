@@ -1,5 +1,11 @@
 # Odoo 20 Engineering Log
 
+## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.10
+
+- **Scope:** Fixed a role mismatch that left warehouse managers unable to take action on submitted requests: manager-only access was enforced in Python, but shipment/decline/receipt buttons and transient wizard ACLs were limited to operational roles.
+- **Change:** Exposed the existing shipment, decline, and receipt actions to the manager role, and granted the matching manager ACLs on their transient wizards and wizard lines. Warehouse officers and POS receivers retain their existing access.
+- **Tests:** Added a regression test proving a manager can open shipment and decline actions and create all workflow wizard types. Focused Odoo test run and both database upgrades are pending.
+
 ## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.9
 
 - **Scope:** Reworked the addon around branch POS requests, explicit source-warehouse officers, POS requesters/receivers, final partial shipment decisions, decline reasons, actual receipt confirmation, and scoped hiding of native transfer menus.

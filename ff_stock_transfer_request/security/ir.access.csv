@@ -12,8 +12,12 @@ access_transfer_request_line_receiver,transfer.request.line.receiver,ff.stock.tr
 access_transfer_request_line_manager,transfer.request.line.manager,ff.stock.transfer.request.line,ff_stock_transfer_request.group_transfer_request_manager,crud,"[('company_id', 'in', company_ids)]"
 access_ship_wizard_officer,ship.wizard.officer,ff.stock.transfer.ship.wizard,ff_stock_transfer_request.group_transfer_request_officer,crud,
 access_ship_wizard_line_officer,ship.wizard.line.officer,ff.stock.transfer.ship.wizard.line,ff_stock_transfer_request.group_transfer_request_officer,crud,
+access_ship_wizard_manager,ship.wizard.manager,ff.stock.transfer.ship.wizard,ff_stock_transfer_request.group_transfer_request_manager,crud,
+access_ship_wizard_line_manager,ship.wizard.line.manager,ff.stock.transfer.ship.wizard.line,ff_stock_transfer_request.group_transfer_request_manager,crud,
 access_receive_wizard_receiver,receive.wizard.receiver,ff.stock.transfer.receive.wizard,ff_stock_transfer_request.group_transfer_request_receiver,crud,
 access_receive_wizard_line_receiver,receive.wizard.line.receiver,ff.stock.transfer.receive.wizard.line,ff_stock_transfer_request.group_transfer_request_receiver,crud,
+access_receive_wizard_manager,receive.wizard.manager,ff.stock.transfer.receive.wizard,ff_stock_transfer_request.group_transfer_request_manager,crud,
+access_receive_wizard_line_manager,receive.wizard.line.manager,ff.stock.transfer.receive.wizard.line,ff_stock_transfer_request.group_transfer_request_manager,crud,
 access_transfer_request_picking_read,transfer.request.picking.read,stock.picking,ff_stock_transfer_request.group_transfer_request_user,r,"[('transfer_request_id.user_id', '=', user.id)]"
 access_transfer_request_picking_officer_read,transfer.request.picking.officer.read,stock.picking,ff_stock_transfer_request.group_transfer_request_officer,r,"[('transfer_request_id.source_warehouse_id.transfer_request_officer_ids', 'in', [user.id])]"
 access_transfer_request_picking_receiver_read,transfer.request.picking.receiver.read,stock.picking,ff_stock_transfer_request.group_transfer_request_receiver,r,"[('transfer_request_id.pos_config_id.transfer_request_receiver_ids', 'in', [user.id])]"
@@ -23,3 +27,4 @@ access_transfer_request_move_officer_read,transfer.request.move.officer.read,sto
 access_transfer_request_move_receiver_read,transfer.request.move.receiver.read,stock.move,ff_stock_transfer_request.group_transfer_request_receiver,r,"[('picking_id.transfer_request_id.pos_config_id.transfer_request_receiver_ids', 'in', [user.id])]"
 access_transfer_request_move_manager_read,transfer.request.move.manager.read,stock.move,ff_stock_transfer_request.group_transfer_request_manager,r,"[('picking_id.transfer_request_id', '!=', False)]"
 access_transfer_decline_wizard_officer,transfer decline wizard officer,ff.stock.transfer.decline.wizard,ff_stock_transfer_request.group_transfer_request_officer,crud,
+access_transfer_decline_wizard_manager,transfer decline wizard manager,ff.stock.transfer.decline.wizard,ff_stock_transfer_request.group_transfer_request_manager,crud,

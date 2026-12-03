@@ -26,10 +26,10 @@
             <form string="Stock Transfer Request">
                 <header>
                     <button name="action_submit" type="object" string="Submit Request" class="btn-primary" invisible="state != 'draft'"/>
-                    <button name="action_prepare_ship" type="object" string="Prepare &amp; Ship" class="btn-primary" invisible="state != 'submitted'" groups="ff_stock_transfer_request.group_transfer_request_officer"/>
-                    <button name="action_confirm_receipt" type="object" string="Confirm Receipt" class="btn-primary" invisible="state not in ('awaiting_receipt', 'partially_received')" groups="ff_stock_transfer_request.group_transfer_request_receiver"/>
+                    <button name="action_prepare_ship" type="object" string="Prepare &amp; Ship" class="btn-primary" invisible="state != 'submitted'" groups="ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_manager"/>
+                    <button name="action_confirm_receipt" type="object" string="Confirm Receipt" class="btn-primary" invisible="state not in ('awaiting_receipt', 'partially_received')" groups="ff_stock_transfer_request.group_transfer_request_receiver,ff_stock_transfer_request.group_transfer_request_manager"/>
                     <button name="action_reorder" type="object" string="Reorder" class="btn-secondary" invisible="state != 'completed'" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_manager"/>
-                    <button name="action_open_decline_wizard" type="object" string="Decline Request" class="btn-secondary" invisible="state != 'submitted'" groups="ff_stock_transfer_request.group_transfer_request_officer"/>
+                    <button name="action_open_decline_wizard" type="object" string="Decline Request" class="btn-secondary" invisible="state != 'submitted'" groups="ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_manager"/>
                     <button name="action_cancel" type="object" string="Cancel" invisible="state in ('completed', 'declined', 'cancelled')" groups="ff_stock_transfer_request.group_transfer_request_manager" confirm="Cancel this request?"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,partially_shipped,awaiting_receipt,partially_received,completed,declined"/>
                 </header>

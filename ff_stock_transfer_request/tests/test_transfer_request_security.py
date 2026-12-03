@@ -251,6 +251,52 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.state, 'declined')
         self.assertEqual(request.decline_reason, 'The product is temporarily unavailable.')
 
+    def test_transfer_manager_can_open_workflow_actions_and_wizards(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Manager Access Destination', 'code': 'MAD', 'company_id': company.id,
+        })
+        destination._create_missing_pos_picking_types()
+        manager = self.env['res.users'].create({
+            'name': 'Transfer Workflow Manager', 'login': 'transfer-workflow-manager',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_manager').id,
+            ])],
+        })
+        requester = self.env['res.users'].create({
+            'name': 'Manager Access Requester', 'login': 'manager-access-requester',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id,
+            ])],
+        })
+        pos = self._create_pos(destination, 'Manager Access POS', requesters=requester)
+        product = self.env['product.product'].create({
+            'name': 'Manager Access Test Product', 'is_storable': True,
+        })
+        request = self.env['ff.stock.transfer.request'].with_user(requester).create({
+            'company_id': company.id, 'source_warehouse_id': source.id, 'pos_config_id': pos.id,
+            'line_ids': [Command.create({
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 1,
+            })],
+        })
+        request.with_user(requester).action_submit()
+
+        manager_request = request.with_user(manager)
+        self.assertEqual(manager_request.action_prepare_ship()['res_model'], 'ff.stock.transfer.ship.wizard')
+        self.assertEqual(manager_request.action_open_decline_wizard()['res_model'], 'ff.stock.transfer.decline.wizard')
+        for model in (
+            'ff.stock.transfer.ship.wizard', 'ff.stock.transfer.ship.wizard.line',
+            'ff.stock.transfer.decline.wizard', 'ff.stock.transfer.receive.wizard',
+            'ff.stock.transfer.receive.wizard.line',
+        ):
+            self.assertTrue(self.env[model].with_user(manager).has_access('create'), model)
+
     def test_standard_transfer_menus_are_hidden_only_for_addon_users(self):
         company = self.env.company
         transfer_user = self.env['res.users'].create({
