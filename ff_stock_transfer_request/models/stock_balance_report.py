@@ -80,7 +80,7 @@ class StockBalanceReport(models.Model):
         if not main:
             raise UserError(self.env._('Configure the main source warehouse for this company before creating requests.'))
         if not warehouse.active:
-            raise UserError(self.env._('Select an active branch warehouse different from the main warehouse.'))
+            raise UserError(self.env._('Select an active destination warehouse.'))
         if warehouse not in Request._allowed_branch_warehouses(company):
             raise AccessError(self.env._('You can only request stock for your assigned warehouse.'))
 
