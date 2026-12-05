@@ -227,6 +227,31 @@ class StockTransferRequest(models.Model):
     remaining_parent_id = fields.Many2one('ff.stock.transfer.request', readonly=True, copy=False, index=True)
     staffing_warning = fields.Boolean(compute='_compute_staffing_warning')
     can_receive = fields.Boolean(compute='_compute_ui_permissions')
+    has_unshipped_qty = fields.Boolean(compute='_compute_ux_status')
+    next_step = fields.Char(compute='_compute_ux_status')
+
+    @api.depends('state', 'line_ids.remaining_to_ship', 'prepared_by', 'can_ship', 'can_receive', 'can_edit')
+    @api.depends_context('uid', 'company', 'lang')
+    def _compute_ux_status(self):
+        for record in self:
+            record.has_unshipped_qty = record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy', 'completed') and any(
+                line.product_id.uom_id.compare(line.remaining_to_ship, 0) > 0 for line in record.line_ids if line.product_id)
+            if record.can_edit:
+                record.next_step = _('Add products and submit')
+            elif record.can_ship:
+                record.next_step = _('Prepare and confirm shipment')
+            elif record.can_receive:
+                record.next_step = _('Confirm actual receipt')
+            elif record.state == 'submitted':
+                record.next_step = _('Waiting for shipment')
+            elif record.state in ('awaiting_receipt', 'partially_received'):
+                record.next_step = _('Waiting for branch receipt')
+            elif record.state == 'receipt_discrepancy':
+                record.next_step = _('Receipt difference under review')
+            elif record.state == 'completed' and record.has_unshipped_qty:
+                record.next_step = _('Closed - some quantities not shipped')
+            else:
+                record.next_step = False
     can_settle = fields.Boolean(compute='_compute_ui_permissions')
     can_cancel = fields.Boolean(compute='_compute_ui_permissions')
     can_reorder = fields.Boolean(compute='_compute_ui_permissions')
@@ -382,11 +407,22 @@ class StockTransferRequest(models.Model):
         elif not queue:
             if manager:
                 context['search_default_open'] = 1
-            elif is_source:
-                context['search_default_awaiting_ship'] = 1
+            elif assigned:
+                context['search_default_my_work'] = 1
         if not manager:
             context['ff_assigned_warehouse_id'] = assigned.id
-            if not assigned or is_source:
+            context['ff_is_source'] = is_source
+            if not assigned or not main:
+                context['ff_setup_missing'] = True
+                # Open a friendly configuration explanation, without giving access
+                # to an empty or misleading operational form.
+                return {
+                    'type': 'ir.actions.client', 'tag': 'display_notification',
+                    'params': {'title': _('Warehouse setup required'),
+                               'message': _('Ask your administrator to assign your default warehouse and configure the main warehouse for this company.'),
+                               'type': 'warning', 'sticky': True},
+                }
+            if is_source:
                 # Explicit standard no-create views, not a client-side security boundary.
                 action['views'] = [
                     (self.env.ref('ff_stock_transfer_request.view_transfer_request_list_no_create').id, 'list'),
@@ -980,7 +1016,7 @@ class StockTransferRequest(models.Model):
             available = self._source_available_qty(line.product_id)
             requested = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
             line.write({'prepared_ship_qty': min(requested, available)})
-        return True
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def action_ship_prepared(self):
         self._check_shipment_preparation()
@@ -989,7 +1025,7 @@ class StockTransferRequest(models.Model):
             self._claim_shipment_preparation()
             return self.action_prepare_ship()
         self._ship_quantities(quantities)
-        return True
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def action_prepare_ship(self):
         self.ensure_one()

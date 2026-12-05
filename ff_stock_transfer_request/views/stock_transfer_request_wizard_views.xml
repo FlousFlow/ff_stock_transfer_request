@@ -53,7 +53,7 @@
                     </list>
                 </field>
                 <group invisible="not settlement_mode and not has_difference">
-                    <field name="discrepancy_reason" required="settlement_mode or has_difference" placeholder="Explain the difference or settlement"/>
+                    <field name="discrepancy_reason" required="settlement_mode" placeholder="Required when confirming a difference"/>
                 </group>
                 <footer>
                     <button name="action_receive" type="object" string="Confirm Receipt" class="btn-primary" invisible="settlement_mode" confirm="Confirm the actual delivered quantities?"/>

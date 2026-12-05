@@ -1,6 +1,6 @@
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import Form, TransactionCase, tagged
 
 
 @tagged("post_install", "-at_install")
@@ -54,7 +54,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaises(AccessError):
             user.with_user(user).write({'property_warehouse_id': source.id})
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(user).run()
-        self.assertEqual(action['context']['search_default_my_requests'], 1)
+        self.assertEqual(action['context']['search_default_my_work'], 1)
+        self.assertFalse(action['context']['ff_is_source'])
         self.assertIn(product.uom_id, request.line_ids.allowed_uom_ids)
         other_pos = self.env["stock.warehouse"].create({"name": "Unauthorized Branch", "code": "UBR", "company_id": company.id})
         with self.assertRaises(AccessError):
@@ -199,7 +200,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(len(request.sudo().activity_search([ship_type])), 2)
         self.assertFalse(request.with_user(requester).can_ship)
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(officer).run()
-        self.assertEqual(action['context']['search_default_awaiting_ship'], 1)
+        self.assertEqual(action['context']['search_default_my_work'], 1)
+        self.assertTrue(action['context']['ff_is_source'])
         self.assertEqual(action['views'][0][0], self.env.ref('ff_stock_transfer_request.view_transfer_request_list_no_create').id)
         branch_action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(requester).run()
         self.assertNotIn('search_default_awaiting_ship', branch_action['context'])
@@ -243,6 +245,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.line_ids.requested_qty, 5)
         self.assertEqual(shipment.move_ids.product_uom_qty, 3)
         self.assertEqual(request.pending_ship_qty, 2)
+        self.assertTrue(request.with_user(requester).has_unshipped_qty)
         self.env.flush_all()
         report = self.env['ff.stock.transfer.performance.report'].with_user(manager).search([('request_id', '=', request.id)])
         self.assertEqual(report.request_count, 1)
@@ -265,6 +268,15 @@ class TestStockTransferRequestSecurity(TransactionCase):
         receipt_defaults = self.env['ff.stock.transfer.receive.wizard'].with_user(receiver).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])
         self.assertEqual(receipt_defaults['line_ids'][0][2]['expected_qty'], 3)
         self.assertEqual(receipt_defaults['line_ids'][0][2]['quantity'], 0)
+        Receive = self.env['ff.stock.transfer.receive.wizard'].with_user(receiver).with_context(default_request_id=request.id)
+        # Form.save mimics the mandatory-field checks before an Odoo object button.
+        form = Form(Receive)
+        receipt_wizard = form.save()
+        self.assertFalse(receipt_wizard.discrepancy_reason)
+        receipt_wizard.action_fill_receipt()
+        self.assertEqual(receipt_wizard.line_ids.quantity, 3)
+        self.assertFalse(receipt_wizard.has_difference)
+        self.assertFalse(receipt_wizard.discrepancy_reason)
         self.assertFalse(request.sudo().activity_search([ship_type]))
         self.assertEqual(set(request.sudo().activity_search([receive_type]).user_id.ids), {receiver.id, requester.id})
         self.assertTrue(self.env['mail.message'].sudo().search_count([('model', '=', request._name), ('res_id', '=', request.id), ('partner_ids', 'in', [requester.partner_id.id]), ('message_type', '=', 'user_notification')]))
@@ -288,6 +300,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
         request.invalidate_recordset()
         self.assertEqual(request.state, 'completed')
         self.assertEqual(request.pending_receipt_qty, 0)
+        self.assertTrue(request.with_user(requester).has_unshipped_qty)
+        self.assertEqual(request.with_user(requester).next_step, 'Closed - some quantities not shipped')
         self.env.flush_all()
         report.invalidate_recordset()
         self.assertEqual(report.completed_count, 1)

@@ -11,7 +11,8 @@
                 <field name="source_warehouse_id" optional="hide"/>
                 <field name="has_discrepancy" optional="show"/>
                 <field name="state" widget="badge"/>
-                <field name="activity_ids" widget="list_activity" optional="show"/>
+                <field name="next_step" string="Next Step" optional="show"/>
+                <field name="activity_ids" widget="list_activity" optional="hide"/>
             </list>
         </field>
     </record>
@@ -21,25 +22,25 @@
         <field name="arch" type="xml">
             <form string="Stock Transfer Request">
                 <header>
-                    <button name="action_print_transfer" type="object" string="Print Transfer" invisible="state == 'draft'"/>
+
                     <button name="action_submit" type="object" string="Submit Request" class="btn-primary" invisible="not can_submit"/>
                     <button name="action_ship_prepared" type="object" string="Confirm Shipment" class="btn-primary" invisible="not can_ship" confirm="Ship only the quantities entered in the shipment column?"/>
                     <button name="action_fill_prepared_shipment" type="object" string="Fill Available Quantities" invisible="not can_ship"/>
-                    <button name="action_refresh_available" type="object" string="Refresh Availability" invisible="not can_ship"/>
-                    <button name="action_release_preparation" type="object" string="Release Preparation" invisible="not can_release_preparation" confirm="Release the request for another warehouse employee?"/>
+
                     <button name="action_request_remaining" type="object" string="Request Remaining Quantities" invisible="not can_request_remaining"/>
                     <button name="action_confirm_receipt" type="object" string="Confirm Receipt" class="btn-primary" invisible="not can_receive"/>
                     <button name="action_open_settlement" type="object" string="Settle Discrepancy" invisible="not can_settle"/>
-                    <button name="action_reorder" type="object" string="Reorder" invisible="not can_reorder"/>
-                    <button name="action_open_decline_wizard" type="object" string="Decline Request" invisible="not can_ship"/>
+
+
                     <button name="action_cancel" type="object" string="Cancel" invisible="not can_cancel" confirm="Cancel this request?"/>
-                    <button name="action_stop_reorder" type="object" string="Stop Automatic Reorder" invisible="not can_stop_reorder"/>
+
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,awaiting_receipt,completed"/>
                 </header>
                 <sheet>
                     <field name="can_edit" invisible="1"/><field name="can_submit" invisible="1"/>
                     <field name="can_ship" invisible="1"/><field name="can_receive" invisible="1"/>
                     <field name="can_release_preparation" invisible="1"/><field name="can_request_remaining" invisible="1"/><field name="staffing_warning" invisible="1"/>
+                    <field name="has_unshipped_qty" invisible="1"/>
                     <field name="can_settle" invisible="1"/><field name="can_cancel" invisible="1"/>
                     <field name="can_reorder" invisible="1"/><field name="can_stop_reorder" invisible="1"/>
                     <field name="allowed_warehouse_ids" invisible="1"/><field name="warehouse_locked" invisible="1"/>
@@ -49,6 +50,9 @@
                         </button>
                     </div>
                     <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <div class="alert alert-info" role="status" invisible="state != 'completed' or not has_unshipped_qty">
+                        The shipped goods have been processed. Some originally requested quantities were not shipped.
+                    </div>
                     <div class="alert alert-warning" role="alert" invisible="state != 'receipt_discrepancy'">
                         Receipt discrepancy is open. Confirm the remaining receipt or ask a manager to settle it.
                     </div>
@@ -70,7 +74,8 @@
                             <field name="request_date" readonly="1" invisible="state == 'draft'"/>
                             <field name="prepared_by" invisible="not prepared_by or state != 'submitted'"/>
                             <field name="remaining_request_id" invisible="not remaining_request_id"/>
-                            <field name="requested_delivery_date" readonly="not can_edit"/>
+                            <field name="shipped_by" invisible="not shipped_by" readonly="1"/>
+                            <field name="received_by" invisible="not received_by" readonly="1"/>
                             <field name="decline_reason" invisible="state != 'declined'"/>
                             <field name="receipt_discrepancy_reason" invisible="not receipt_discrepancy_reason"/>
                         </group>
@@ -78,6 +83,11 @@
                     <notebook>
                         <page string="Products" name="products">
                             <div class="alert alert-info" role="status" invisible="not can_ship">Review available stock and enter the actual quantity to ship. The original requested quantity is unchanged.</div>
+                            <div class="d-flex flex-wrap gap-2 mb-2" invisible="not can_ship and not can_release_preparation">
+                                <button name="action_refresh_available" type="object" string="Refresh Availability" class="btn-link" invisible="not can_ship"/>
+                                <button name="action_release_preparation" type="object" string="Release Preparation" class="btn-link" invisible="not can_release_preparation" confirm="Release the request for another warehouse employee?"/>
+                                <button name="action_open_decline_wizard" type="object" string="Decline Request" class="btn-link" invisible="not can_ship"/>
+                            </div>
                             <field name="shipment_line_ids" invisible="not can_ship" readonly="not can_ship">
                                 <list editable="bottom" create="0" delete="0" decoration-warning="shipment_shortage_qty &gt; 0" decoration-danger="prepared_ship_qty &gt; source_available_qty or prepared_ship_qty &lt; 0">
                                     <field name="product_id" readonly="1" options="{'no_open': True}"/>
@@ -107,11 +117,17 @@
                         </page>
                         <page string="Additional Options" name="options">
                             <group>
+                                <field name="requested_delivery_date" readonly="not can_edit"/>
                                 <field name="reorder_enabled" readonly="not can_edit"/>
                                 <field name="reorder_interval_days" invisible="not reorder_enabled" readonly="not can_edit"/>
                                 <field name="next_reorder_date" invisible="not reorder_enabled"/>
                                 <field name="reorder_parent_id" invisible="not reorder_parent_id"/>
                             </group>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button name="action_print_transfer" type="object" string="Print Transfer" class="btn-secondary" invisible="state == 'draft'"/>
+                                <button name="action_reorder" type="object" string="Reorder" class="btn-secondary" invisible="not can_reorder"/>
+                                <button name="action_stop_reorder" type="object" string="Stop Automatic Reorder" class="btn-secondary" invisible="not can_stop_reorder"/>
+                            </div>
                         </page>
                         <page string="Stock Operations" groups="ff_stock_transfer_request.group_transfer_request_manager" invisible="state == 'draft'">
                             <group>
@@ -141,6 +157,8 @@
         <field name="arch" type="xml">
             <search string="Stock Transfer Requests">
                 <field name="name"/><field name="destination_warehouse_id"/><field name="user_id"/>
+                <filter name="my_work" string="My Pending Work" domain="[('state', '=', 'submitted'), ('source_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))] if context.get('ff_is_source') else ['|', '&amp;', ('state', '=', 'draft'), ('user_id', '=', uid), '&amp;', ('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('destination_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
+                <separator/>
                 <filter name="my_requests" string="My Requests" domain="[('user_id', '=', uid)]"/>
                 <filter name="awaiting_ship" string="Awaiting Shipment" domain="[('state', '=', 'submitted'), ('source_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
                 <filter name="awaiting_receipt" string="Awaiting Receipt" domain="[('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('shipped_by', '!=', uid), ('destination_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>

@@ -141,6 +141,8 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             values['request_id'] = request.id
             pending = request._pending_by_product()
             settling = values.get('settlement_mode', False)
+            if not settling:
+                request._check_receipt_separation()
             if settling and values.get('resolution') not in ('return', 'loss'):
                 values['resolution'] = 'return'
             if settling:
@@ -150,7 +152,9 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             for line in request.line_ids:
                 product = line.product_id
                 remaining = pending.get(product.id, 0.0)
-                if product.tracking in ('lot', 'serial') and remaining > 0:
+                if product.uom_id.compare(remaining, 0) <= 0:
+                    continue
+                if product.tracking in ('lot', 'serial'):
                     for (product_id, lot_id), qty in outstanding_lots.items():
                         if product_id != product.id:
                             continue
@@ -166,6 +170,7 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
         self.ensure_one()
         self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self.request_id._check_warehouse_access('receiver')
+        self.request_id._check_receipt_separation()
         if self.settlement_mode:
             raise ValidationError(_('Select a valid discrepancy resolution.'))
         for line in self.line_ids:
@@ -196,8 +201,13 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             elif line.product_id.tracking in ('lot', 'serial') and line.quantity:
                 raise ValidationError(_('Select the actual lots or serial numbers for tracked products.'))
             quantities[line.product_id] = quantities.get(line.product_id, 0.0) + line.quantity
-        if set(quantities) != set(self.request_id.line_ids.product_id):
-            raise ValidationError(_('All request products must be included in the receipt.'))
+        self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        self.request_id._check_warehouse_access('receiver')
+        pending = self.request_id._pending_by_product()
+        expected_products = {line.product_id for line in self.request_id.line_ids
+                             if line.product_id.uom_id.compare(pending.get(line.product_id.id, 0), 0) > 0}
+        if set(quantities) != expected_products:
+            raise ValidationError(_('The outstanding shipment has changed. Close and reopen this receipt to refresh the quantities.'))
         if self.settlement_mode != (self.resolution in ('return', 'loss')):
             raise ValidationError(_('Select a valid discrepancy resolution.'))
         if self.resolution == 'receive':

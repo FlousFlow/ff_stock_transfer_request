@@ -2448,3 +2448,97 @@ msgstr "مدير"
 #: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_queue_all
 msgid "Warehouse Requests"
 msgstr "طلبات المخزن"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Required when confirming a difference"
+msgstr "السبب مطلوب عند تأكيد فرق الاستلام"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
+msgid "The outstanding shipment has changed. Close and reopen this receipt to refresh the quantities."
+msgstr "تغيرت الكميات المتبقية. أغلق نافذة الاستلام وافتحها لتحديث الكميات."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Warehouse setup required"
+msgstr "يلزم إعداد المخزن"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Ask your administrator to assign your default warehouse and configure the main warehouse for this company."
+msgstr "اطلب من مسؤول النظام تعيين مخزنك الافتراضي والمخزن الرئيسي لهذه الشركة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Add products and submit"
+msgstr "أضف المنتجات وأرسل الطلب"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Prepare and confirm shipment"
+msgstr "جهز البضاعة وأكد الشحن"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Confirm actual receipt"
+msgstr "أكد الاستلام الفعلي"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Waiting for shipment"
+msgstr "بانتظار الشحن"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Waiting for branch receipt"
+msgstr "بانتظار استلام الفرع"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Receipt difference under review"
+msgstr "فرق استلام قيد المراجعة"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Closed - some quantities not shipped"
+msgstr "مغلق - بعض الكميات لم تشحن"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "The shipped goods have been processed. Some originally requested quantities were not shipped."
+msgstr "تمت معالجة البضاعة المشحونة، لكن بعض الكميات المطلوبة لم تُشحن."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
+msgid "My Pending Work"
+msgstr "المطلوب مني"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
+msgid "Next Step"
+msgstr "الإجراء التالي"

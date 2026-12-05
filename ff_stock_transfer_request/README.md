@@ -78,3 +78,7 @@ Two visible roles: User and Manager. The standard per-company Default Warehouse 
 
 
 Version 20.0.1.0.30 explicitly resets module menu group membership during upgrade and supplies standard no-create views for main warehouse and unassigned users. Draft and shipment line input is restricted to the permitted fields. The migration also includes archived users. It does not change native stock group membership.
+
+
+### Employee workflow UX (20.0.1.0.31)
+Default My Pending Work shows source shipment work or the branch user's own drafts and outstanding branch receipts. Remove the filter for all permitted history. Missing warehouse configuration displays an actionable warning. The main request shows the next action and shipment/receipt actors; secondary actions and due dates are moved out of the header. Completed short shipments are explicitly identified. Receipt reason is enforced on confirmation by the server, not on saving the wizard before Receive All. Already resolved or never-shipped product lines are excluded from receipt/settlement dialogs. A stale wizard must be reopened if the outstanding product set changed. Form-level regression test checks Receive All can be saved without a reason. No custom frontend code.
