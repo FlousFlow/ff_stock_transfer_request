@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_UPGRADE: '1'
+
 jobs:
   static:
     runs-on: "ff-flousflow-ff-stock-transfer-request"
@@ -99,7 +103,21 @@ jobs:
           echo "$shim" >> "$GITHUB_PATH"
       - name: Install native dependencies for macOS
         run: |
-          brew install openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi pkgconf
+          set -euo pipefail
+          # Reuse installed libraries on the persistent Mac runner.
+          # Install only genuinely missing dependencies, without upgrading Homebrew.
+          missing=()
+          for formula in openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi pkgconf gettext; do
+            if ! brew list --versions "$formula" >/dev/null 2>&1; then
+              missing+=("$formula")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            printf 'Missing formula: %s\n' "${missing[@]}"
+            brew install "${missing[@]}"
+          else
+            echo "All native dependencies are already installed."
+          fi
           path="$(brew --prefix postgresql@17)/bin:$(brew --prefix libpq)/bin:$(brew --prefix gettext)/bin"
           echo "$path" >> "$GITHUB_PATH"
           cppflags=""; ldflags=""; pkg_config_path=""
