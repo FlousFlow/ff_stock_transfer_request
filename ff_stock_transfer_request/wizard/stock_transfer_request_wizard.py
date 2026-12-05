@@ -142,7 +142,6 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             settling = values.get('settlement_mode', False)
             if not settling:
                 values['resolution'] = False
-                request._check_receipt_separation()
             if settling and values.get('resolution') not in ('return', 'loss'):
                 values['resolution'] = 'return'
             if settling:
@@ -170,7 +169,6 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
         self.ensure_one()
         self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self.request_id._check_warehouse_access('receiver')
-        self.request_id._check_receipt_separation()
         if self.settlement_mode:
             raise ValidationError(_('Select a valid discrepancy resolution.'))
         for line in self.line_ids:

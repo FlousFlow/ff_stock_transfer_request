@@ -162,7 +162,7 @@
                 <separator/>
                 <filter name="my_requests" string="My Requests" domain="[('user_id', '=', uid)]"/>
                 <filter name="awaiting_ship" string="Awaiting Shipment" domain="[('state', '=', 'submitted'), ('source_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
-                <filter name="awaiting_receipt" string="Awaiting Receipt" domain="[('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('shipped_by', '!=', uid), ('destination_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
+                <filter name="awaiting_receipt" string="Awaiting Receipt" domain="[('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('destination_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
                 <separator/>
                 <filter name="open" string="Open" domain="[('state', 'not in', ('completed', 'declined', 'cancelled'))]"/>
                 <separator/>

@@ -2413,12 +2413,6 @@ msgid "Shipment"
 msgstr "شحنة"
 
 #. module: ff_stock_transfer_request
-#. odoo-python
-#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
-msgid "Shipment and receipt must be confirmed by different users."
-msgstr "يجب أن يؤكد الشحن والاستلام مستخدمان مختلفان."
-
-#. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
 msgid "Shipment Date:"
 msgstr "تاريخ الشحن:"

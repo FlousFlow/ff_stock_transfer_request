@@ -429,8 +429,7 @@ class StockTransferRequest(models.Model):
             record.can_ship = source_access and record.state == 'submitted' and (manager or not record.prepared_by or record.prepared_by == user)
             record.can_release_preparation = source_access and record.state == 'submitted' and bool(record.prepared_by) and (manager or record.prepared_by == user)
             record.can_request_remaining = allowed and own and record.state == 'completed' and not record.remaining_request_id and any(line.remaining_to_ship > 0 for line in record.line_ids)
-            record.can_receive = (allowed and (manager or branch_access) and record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')
-                                  and (self.env.su or record.shipped_by != user))
+            record.can_receive = allowed and (manager or branch_access) and record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')
             record.can_settle = allowed and manager and record.state == 'receipt_discrepancy'
             record.can_cancel = allowed and manager and record.state in ('draft', 'submitted') and not record.sudo().picking_ids.filtered(lambda p: p.state == 'done')
             record.can_reorder = allowed and own and record.state == 'completed'
@@ -860,19 +859,14 @@ class StockTransferRequest(models.Model):
                     fallback.add('ship')
             elif record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
                 receivers = record._eligible_transfer_users(record._warehouse_role_users(record.destination_warehouse_id, 'receiver'))
-                receivers = receivers.filtered(lambda user: user != record.shipped_by)
                 if record.state == 'receipt_discrepancy':
                     recipients['discrepancy'] = managers
                     # Managers already have a discrepancy review; don't give them a duplicate receipt task.
                     recipients['receive'] = receivers
                 else:
-                    eligible_managers = managers.filtered(lambda user: user != record.shipped_by)
-                    recipients['receive'] = receivers or eligible_managers
+                    recipients['receive'] = receivers or managers
                     if not receivers:
                         fallback.add('receive')
-                        # The shipper cannot receive, even if a manager.
-                        if not eligible_managers:
-                            recipients['staffing'] = managers
             elif record.state == 'draft' and record.reorder_parent_id:
                 owners = record._eligible_transfer_users(record.user_id)
                 recipients['reorder'] = owners or managers
@@ -948,7 +942,7 @@ class StockTransferRequest(models.Model):
             if record.state == 'submitted':
                 record.staffing_warning = not record._warehouse_officers()
             elif record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
-                record.staffing_warning = not record._warehouse_role_users(record.destination_warehouse_id, 'receiver').filtered(lambda user: user != record.shipped_by)
+                record.staffing_warning = not record._warehouse_role_users(record.destination_warehouse_id, 'receiver')
 
     def _warehouse_role_users(self, warehouse, role):
         self.ensure_one()
@@ -1325,7 +1319,6 @@ class StockTransferRequest(models.Model):
     def action_confirm_receipt(self):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_user')
-        self._check_receipt_separation()
         if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('There is no outstanding shipment to receive.'))
         self._check_warehouse_access('receiver')
@@ -1336,17 +1329,11 @@ class StockTransferRequest(models.Model):
             'context': {'default_request_id': self.id},
         }
 
-    def _check_receipt_separation(self):
-        self.ensure_one()
-        if not self.env.su and self.shipped_by == self.env.user:
-            raise AccessError(_('Shipment and receipt must be confirmed by different users.'))
-
     def _receive_quantities(self, quantities, discrepancy_reason=None, lot_quantities=None):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._check_warehouse_access('receiver')
         self._lock_request()
-        self._check_receipt_separation()
         if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('This request no longer has an open receipt to confirm.'))
         pending = self._pending_by_product()

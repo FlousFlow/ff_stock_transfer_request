@@ -92,6 +92,46 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaisesRegex(UserError, "only be changed while the request is in draft"):
             line.write({"requested_qty": 2})
 
+    def test_authorized_manager_can_ship_and_receive_same_request(self):
+        company = self.env.company
+        main = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = main
+        branch = self.env['stock.warehouse'].create({
+            'name': 'Same Manager Branch', 'code': 'SMB', 'company_id': company.id,
+        })
+        manager = self.env['res.users'].create({
+            'name': 'Same Shipment Receipt Manager', 'login': 'same-shipment-receipt-manager',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_manager').id])],
+        })
+        product = self.env['product.product'].create({
+            'name': 'Same Manager Product', 'is_storable': True,
+        })
+        self.env['stock.quant']._update_available_quantity(product, main.lot_stock_id, 5)
+        request = self.env['ff.stock.transfer.request'].with_user(manager).create({
+            'company_id': company.id, 'destination_warehouse_id': branch.id,
+            'line_ids': [Command.create({'product_id': product.id,
+                'uom_id': product.uom_id.id, 'requested_qty': 3})],
+        })
+        request.action_submit()
+        request._ship_quantities({product: 3})
+        self.assertEqual(request.shipped_by, manager)
+        self.assertTrue(request.can_receive)
+        activities = request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_receive'])
+        self.assertIn(manager, activities.user_id)
+        action = request.action_confirm_receipt()
+        Wizard = self.env[action['res_model']].with_user(manager).with_context(**action['context'])
+        wizard = Form(Wizard, view='ff_stock_transfer_request.view_transfer_receive_wizard_form').save()
+        wizard.action_fill_receipt()
+        wizard.action_receive()
+        self.assertEqual(request.state, 'completed')
+        self.assertEqual(request.shipped_by, manager)
+        self.assertEqual(request.received_by, manager)
+        self.assertEqual(request.pending_receipt_qty, 0)
+        self.assertEqual(self.env['stock.quant']._get_available_quantity(product, branch.lot_stock_id), 3)
+        self.assertFalse(request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_receive']))
+
     def test_duplicate_warning_and_withdraw_before_preparation(self):
         company = self.env.company
         main = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
