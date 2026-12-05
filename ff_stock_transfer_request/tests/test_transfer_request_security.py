@@ -504,6 +504,74 @@ class TestStockTransferRequestSecurity(TransactionCase):
         Menu = self.env['ir.ui.menu']
         self.assertIn(transfer_menu.id, Menu.with_user(transfer_user)._visible_menu_ids())
         self.assertIn(transfer_menu.id, Menu.with_user(stock_user)._visible_menu_ids())
+        for user in (transfer_user, stock_user):
+            self.assertNotIn(self.env.ref('stock.int_picking').id, Menu.with_user(user)._visible_menu_ids())
+            self.assertIn(self.env.ref('stock.in_picking').id, Menu.with_user(user)._visible_menu_ids())
+            self.assertIn(self.env.ref('stock.out_picking').id, Menu.with_user(user)._visible_menu_ids())
+
+    def test_manual_interwarehouse_transfer_guard_preserves_native_routes(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Guard Destination', 'code': 'GDT', 'company_id': company.id,
+        })
+        user = self.env['res.users'].create({
+            'name': 'Guard Inventory User', 'login': 'guard-inventory-user',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                                       self.env.ref('stock.group_stock_user').id])],
+        })
+        product = self.env['product.product'].create({'name': 'Guard Product', 'is_storable': True})
+        Picking = self.env['stock.picking'].with_user(user)
+        Move = self.env['stock.move'].with_user(user)
+        vals = {'picking_type_id': source.int_type_id.id,
+                'location_id': source.lot_stock_id.id, 'location_dest_id': destination.lot_stock_id.id}
+        with self.assertRaisesRegex(UserError, 'Create a stock transfer request'), self.env.cr.savepoint():
+            Picking.create(vals)
+        move_vals = dict(vals, company_id=company.id, product_id=product.id,
+                         product_uom_qty=1, uom_id=product.uom_id.id)
+        with self.assertRaisesRegex(UserError, 'Create a stock transfer request'), self.env.cr.savepoint():
+            Move.create(move_vals)
+        # A legacy manual draft must not become a bypass after installation.
+        legacy = Picking.sudo().create(dict(vals, move_ids=[Command.create(move_vals)]))
+        with self.assertRaisesRegex(UserError, 'Create a stock transfer request'), self.env.cr.savepoint():
+            legacy.with_user(user).button_validate()
+        # Ordinary operations inside a warehouse remain available.
+        shelf = self.env['stock.location'].create({
+            'name': 'Guard Shelf', 'location_id': source.lot_stock_id.id,
+            'usage': 'internal', 'company_id': company.id,
+        })
+        same = Picking.create(dict(vals, location_dest_id=shelf.id))
+        self.assertTrue(same)
+        with self.assertRaisesRegex(UserError, 'Create a stock transfer request'), self.env.cr.savepoint():
+            same.write({'location_dest_id': destination.lot_stock_id.id})
+        route = self.env['stock.route'].create({'name': 'Guard Automatic Route', 'company_id': company.id})
+        rule = self.env['stock.rule'].create({
+            'name': 'Guard Pull', 'route_id': route.id, 'company_id': company.id,
+            'action': 'pull', 'location_src_id': source.lot_stock_id.id,
+            'location_dest_id': destination.lot_stock_id.id,
+            'location_dest_from_rule': True, 'picking_type_id': source.int_type_id.id,
+            'procure_method': 'make_to_stock',
+        })
+        # A user cannot pass rule_id on a manually created cross-warehouse move.
+        with self.assertRaisesRegex(UserError, 'Create a stock transfer request'), self.env.cr.savepoint():
+            Move.create(dict(move_vals, rule_id=rule.id))
+        self.env['stock.quant']._update_available_quantity(product, source.lot_stock_id, 3)
+        Rule = self.env['stock.rule']
+        procurement = Rule.Procurement(product, 1, product.uom_id, destination.lot_stock_id,
+                                       'Guard Pull', 'Guard Pull', company,
+                                       {'date_planned': fields.Datetime.now()})
+        Rule._run_pull([(procurement, rule)])
+        automatic = self.env['stock.move'].search([('rule_id', '=', rule.id), ('product_id', '=', product.id)], limit=1)
+        self.assertTrue(automatic.picking_id)
+        automatic.picking_id.action_assign()
+        automatic.picked = True
+        automatic.picking_id.with_user(user).button_validate()
+        self.assertEqual(automatic.state, 'done')
+        action = self.env.ref('stock.stock_picking_type_action').with_user(user)._get_action_dict()
+        self.assertIn('not in', action['domain'])
+        self.assertIn(str(source.int_type_id.id), action['domain'])
 
     def test_tracked_receipt_selects_exact_shipped_lot(self):
         company = self.env.company

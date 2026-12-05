@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.35',
+    'version': '20.0.1.0.36',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """
@@ -31,6 +31,7 @@ and manager-only performance reporting are included.
         'views/res_config_settings_views.xml',
         'views/pos_config_views.xml',
         'views/stock_warehouse_views.xml',
+        'views/automatic_route_operations_views.xml',
     ],
     'demo': [],
     'images': ['static/description/banner.jpg'],
