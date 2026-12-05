@@ -21,7 +21,13 @@ class ResCompany(models.Model):
         if keys.intersection(vals) and not self.env.su:
             if not self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_manager'):
                 raise AccessError(_('Only transfer request managers can change transfer assignments.'))
-        return super().write(vals)
+        result = super().write(vals)
+        if 'ff_transfer_request_main_warehouse_id' in vals:
+            self.env.transaction.invalidate_access_cache()
+            self.env.transaction.invalidate_ormcache('default')
+            if self.env.registry.ready:
+                self.env['ff.stock.transfer.request']._sync_transfer_assignment_changes(self.ids)
+        return result
 
     @api.constrains('ff_transfer_request_main_warehouse_id', 'ff_transfer_request_transit_location_id')
     def _check_transfer_configuration(self):

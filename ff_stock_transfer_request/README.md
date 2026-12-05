@@ -98,3 +98,7 @@ The new read-only report aggregates native stock quants in internal warehouse lo
 
 ### Balance cache and export validation (20.0.1.0.38)
 SQL report source fields are flushed before reading; cached report values are invalidated on search, read, export, native quant updates and request state refresh. The export test explicitly grants the standard Odoo export permission and checks foreign warehouse denial. Settlement tests cover return and approved loss. No additional user permissions are granted by the module.
+
+
+### Warehouse reassignment security (20.0.1.0.39)
+Invalidate both Odoo 20's per-record access decisions and evaluated access-domain cache when a user's default warehouse or company main warehouse changes. Tests verify that old warehouse rows and exports are denied immediately, the newly assigned warehouse is available, and removing the assignment denies all balance rows. Main warehouse changes also resynchronize workflow activities.

@@ -590,7 +590,19 @@ class TestStockTransferRequestSecurity(TransactionCase):
             source_row.with_user(employee).export_data(['on_hand_qty'])
         self.assertEqual(exported['datas'], [[25.0, 22.0]])
         employee.with_company(company).property_warehouse_id = source
-        self.assertEqual(Report.with_user(employee).search(domain).warehouse_id, source)
+        reassigned = Report.with_user(employee).search(domain)
+        self.assertEqual(reassigned.warehouse_id, source)
+        self.assertEqual(reassigned.on_hand_qty, 100)
+        self.assertFalse(Report.with_user(employee).search(domain + [('warehouse_id', '=', branch.id)]))
+        with self.assertRaises(AccessError):
+            branch_row.read(['on_hand_qty'])
+        with self.assertRaises(AccessError):
+            branch_row.export_data(['on_hand_qty'])
+        self.assertEqual(source_row.with_user(employee).read(['on_hand_qty'])[0]['on_hand_qty'], 100)
+        employee.with_company(company).property_warehouse_id = False
+        self.assertFalse(Report.with_user(employee).search(domain))
+        with self.assertRaises(AccessError):
+            source_row.with_user(employee).read(['on_hand_qty'])
 
     def test_manual_interwarehouse_transfer_guard_preserves_native_routes(self):
         company = self.env.company

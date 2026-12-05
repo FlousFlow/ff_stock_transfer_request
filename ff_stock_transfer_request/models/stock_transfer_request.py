@@ -43,7 +43,11 @@ class ResUsers(models.Model):
         companies = self._transfer_notification_companies() if ready else self.env['res.company']
         result = super().write(vals)
         if 'property_warehouse_id' in vals:
+            # Odoo 20 caches both individual read decisions and the evaluated
+            # permission domain. A warehouse reassignment changes the latter
+            # even though the user's groups and company selection are unchanged.
             self.env.transaction.invalidate_access_cache()
+            self.env.transaction.invalidate_ormcache('default')
         if ready:
             companies |= self._transfer_notification_companies()
             if companies:
