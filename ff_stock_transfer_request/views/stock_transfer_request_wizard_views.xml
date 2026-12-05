@@ -36,7 +36,7 @@
                     <field name="request_id" options="{'no_open': True}"/>
                     <field name="resolution" invisible="not settlement_mode" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
                 </group>
-                <div class="alert alert-info" role="status" invisible="settlement_mode">Check the actual delivered quantities before confirming receipt.</div>
+                <div class="alert alert-info" role="status" invisible="settlement_mode">Enter the actual delivered quantities or use Receive All after physically checking the shipment.</div>
                 <div class="alert alert-warning" role="alert" invisible="not settlement_mode">Only enter quantities to return or write off. A reason is required.</div>
                 <field name="line_ids">
                     <list editable="bottom" create="0" delete="0" decoration-warning="difference_qty &gt; 0" decoration-danger="difference_qty &lt; 0 or quantity &lt; 0">

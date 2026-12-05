@@ -240,6 +240,13 @@ class StockTransferRequest(models.Model):
     can_edit = fields.Boolean(compute='_compute_ui_permissions')
     can_submit = fields.Boolean(compute='_compute_ui_permissions')
     can_ship = fields.Boolean(compute='_compute_ui_permissions')
+    can_release_preparation = fields.Boolean(compute='_compute_ui_permissions')
+    can_request_remaining = fields.Boolean(compute='_compute_ui_permissions')
+    prepared_by = fields.Many2one('res.users', string='Prepared By', readonly=True, copy=False, tracking=True)
+    prepared_at = fields.Datetime(readonly=True, copy=False)
+    remaining_request_id = fields.Many2one('ff.stock.transfer.request', string='Remaining Quantity Request', readonly=True, copy=False)
+    remaining_parent_id = fields.Many2one('ff.stock.transfer.request', readonly=True, copy=False, index=True)
+    staffing_warning = fields.Boolean(compute='_compute_staffing_warning')
     can_receive = fields.Boolean(compute='_compute_ui_permissions')
     can_settle = fields.Boolean(compute='_compute_ui_permissions')
     can_cancel = fields.Boolean(compute='_compute_ui_permissions')
@@ -342,7 +349,7 @@ class StockTransferRequest(models.Model):
         return vals
 
     @api.depends('state', 'user_id', 'destination_warehouse_id', 'source_warehouse_id',
-                 'company_id', 'shipped_by', 'reorder_enabled', 'picking_ids.state')
+                 'company_id', 'shipped_by', 'prepared_by', 'remaining_request_id', 'reorder_enabled', 'picking_ids.state')
     @api.depends_context('uid', 'company')
     def _compute_ui_permissions(self):
         user = self.env.user
@@ -360,7 +367,10 @@ class StockTransferRequest(models.Model):
             can_create = requester and (not record.id or own)
             record.can_edit = allowed and can_create and record.state == 'draft'
             record.can_submit = record.can_edit
-            record.can_ship = allowed and officer and record.state == 'submitted' and (manager or (assigned and assigned == source))
+            source_access = allowed and officer and (manager or (assigned and assigned == source))
+            record.can_ship = source_access and record.state == 'submitted' and (manager or not record.prepared_by or record.prepared_by == user)
+            record.can_release_preparation = source_access and record.state == 'submitted' and bool(record.prepared_by) and (manager or record.prepared_by == user)
+            record.can_request_remaining = allowed and own and record.state == 'completed' and not record.remaining_request_id and any(line.remaining_to_ship > 0 for line in record.line_ids)
             record.can_receive = (allowed and receiver and record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')
                                   and (manager or (assigned and assigned == destination)) and (self.env.su or record.shipped_by != user))
             record.can_settle = allowed and manager and record.state == 'receipt_discrepancy'
@@ -421,6 +431,11 @@ class StockTransferRequest(models.Model):
             vals.setdefault('requested_delivery_date', False)
             vals.setdefault('line_ids', [])
             vals['shipment_line_ids'] = []
+            vals['prepared_by'] = False
+            vals['prepared_at'] = False
+            vals['remaining_request_id'] = False
+            if not self.env.su:
+                vals['remaining_parent_id'] = False
             vals['pos_config_id'] = False
             vals['name'] = sequence.next_by_code('ff.stock.transfer.request') or 'New'
             vals.update({
@@ -656,15 +671,96 @@ class StockTransferRequest(models.Model):
             return True
         raise AccessError(_('You are not authorized to operate this warehouse.'))
 
-    def _schedule_transfer_activity(self, users, summary, note):
+    def _eligible_transfer_users(self, users):
         self.ensure_one()
-        for user in users.filtered(lambda item: item.active and item.id != self.env.user.id):
-            self.sudo().activity_schedule(
-                act_type_xmlid='mail.mail_activity_data_todo',
-                user_id=user.id,
-                summary=summary,
-                note=note,
-            )
+        company = self.company_id
+        return users.sudo().filtered(lambda user: user.active and company in user.company_ids
+            and self.with_user(user).with_company(company).has_access('read'))
+
+    def _transfer_managers(self):
+        self.ensure_one()
+        group = self.env.ref('ff_stock_transfer_request.group_transfer_request_manager')
+        users = self.env['res.users'].sudo().search([
+            ('active', '=', True), ('company_ids', 'in', [self.company_id.id]),
+            ('all_group_ids', 'in', [group.id])])
+        return self._eligible_transfer_users(users)
+
+    def _notify_transfer(self, users, subject, body):
+        self.ensure_one()
+        recipients = self._eligible_transfer_users(users).filtered(lambda user: user.id != self.env.uid)
+        if recipients:
+            self.sudo().message_notify(subject=subject, body=body, partner_ids=recipients.partner_id.ids)
+
+    def _workflow_activity(self, kind):
+        return 'ff_stock_transfer_request.activity_transfer_' + kind
+
+    def _sync_transfer_activities(self):
+        """Manage only this addon's automated activities, never manual To Dos."""
+        for record in self.sudo():
+            managers = record._transfer_managers()
+            recipients = {}
+            missing = False
+            if record.state == 'submitted':
+                officers = record._eligible_transfer_users(record._warehouse_officers())
+                if record.prepared_by and record.prepared_by in officers:
+                    officers = record.prepared_by
+                missing = not officers
+                recipients['ship'] = (officers or managers, _('Prepare and ship the transfer request'))
+            elif record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
+                receivers = record._eligible_transfer_users(record._warehouse_role_users(record.destination_warehouse_id, 'receiver'))
+                receivers = receivers.filtered(lambda user: user != record.shipped_by)
+                missing = not receivers
+                recipients['receive'] = (receivers or managers.filtered(lambda user: user != record.shipped_by), _('Confirm the quantities physically received'))
+                if record.state == 'receipt_discrepancy':
+                    recipients['discrepancy'] = (managers, _('Review the open receipt discrepancy'))
+            elif record.state == 'draft' and record.reorder_parent_id:
+                recipients['reorder'] = (record._eligible_transfer_users(record.user_id), _('Review the automatically generated draft request'))
+            if missing:
+                recipients['staffing'] = (managers, _('Assign an eligible warehouse employee to avoid a blocked transfer'))
+            today = fields.Date.context_today(record)
+            if record.state in ('submitted', 'awaiting_receipt', 'partially_received', 'receipt_discrepancy') and record.requested_delivery_date and record.requested_delivery_date < today:
+                recipients['overdue'] = (managers, _('Review the overdue stock transfer request'))
+            for kind in ('ship', 'receive', 'discrepancy', 'staffing', 'overdue', 'reorder'):
+                xmlid = record._workflow_activity(kind)
+                activities = record.activity_search([xmlid])
+                users, summary = recipients.get(kind, (record.env['res.users'], False))
+                if not summary:
+                    if activities:
+                        activities.action_feedback(feedback=_('Transfer workflow stage ended.'))
+                    continue
+                stale = activities.filtered(lambda a: a.user_id not in users)
+                active = activities - stale
+                stale.unlink()
+                seen = set()
+                for activity in active:
+                    if activity.user_id.id in seen:
+                        activity.unlink()
+                    else:
+                        seen.add(activity.user_id.id)
+                for user in users.filtered(lambda u: u.id not in seen):
+                    record.activity_schedule(act_type_xmlid=xmlid, user_id=user.id,
+                        summary=summary, note=_('Open request %s to review the next action.', record.name),
+                        date_deadline=record.requested_delivery_date or today)
+
+    @api.model
+    def _cron_sync_transfer_activities(self):
+        requests = self.sudo().search([('state', 'in', ('submitted', 'awaiting_receipt', 'partially_received', 'receipt_discrepancy'))])
+        for record in requests:
+            try:
+                with self.env.cr.savepoint():
+                    record._lock_request()
+                    record._sync_transfer_activities()
+            except Exception:
+                _logger.exception('Transfer activity synchronization failed for %s', record.id)
+
+    @api.depends('state', 'source_warehouse_id', 'destination_warehouse_id', 'shipped_by')
+    def _compute_staffing_warning(self):
+        for record in self:
+            record.staffing_warning = False
+            if record.state == 'submitted':
+                record.staffing_warning = not record._warehouse_officers()
+            elif record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
+                record.staffing_warning = not record._warehouse_role_users(record.destination_warehouse_id, 'receiver').filtered(lambda user: user != record.shipped_by)
 
     def _warehouse_role_users(self, warehouse, role):
         self.ensure_one()
@@ -714,11 +810,7 @@ class StockTransferRequest(models.Model):
             # Posting on a request requires write access. Request users only have
             # write access while the request is draft, so post before changing state.
             record.sudo().write({'state': 'submitted', 'submitted_by': self.env.uid, 'submitted_at': fields.Datetime.now()})
-            record._schedule_transfer_activity(
-                record._warehouse_officers(),
-                _('Stock transfer request awaiting shipment'),
-                _('Request %s is ready for warehouse review.', record.name),
-            )
+            record._sync_transfer_activities()
         return True
 
     def action_decline(self, reason):
@@ -736,12 +828,9 @@ class StockTransferRequest(models.Model):
             raise UserError(_('A request cannot be declined after a shipment has been completed.'))
         self.sudo().write({'state': 'declined', 'decline_reason': reason})
         self.sudo().message_post(body=_('Request declined. Reason: %s', reason), subtype_xmlid='mail.mt_note')
-        self.sudo().activity_feedback(['mail.mail_activity_data_todo'], user_id=self.env.uid)
-        self._schedule_transfer_activity(
-            self.user_id,
-            _('Stock transfer request declined'),
-            _('Request %s was declined. Reason: %s', self.name, reason),
-        )
+        self._sync_transfer_activities()
+        self._notify_transfer(self.user_id, _('Stock transfer request declined'),
+                              _('Request %s was declined. Reason: %s', self.name, reason))
         return True
 
     def action_open_decline_wizard(self):
@@ -851,9 +940,27 @@ class StockTransferRequest(models.Model):
         self._check_warehouse_access('source')
         if self.state != 'submitted':
             raise UserError(_('This request is not awaiting shipment.'))
+        if self.prepared_by and self.prepared_by != self.env.user and not self._is_manager():
+            raise UserError(_('Another employee is preparing this request.'))
+
+    def _claim_shipment_preparation(self):
+        self._check_shipment_preparation()
+        if not self.prepared_by:
+            self.sudo().write({'prepared_by': self.env.uid, 'prepared_at': fields.Datetime.now()})
+            self._sync_transfer_activities()
+
+    def action_release_preparation(self):
+        self._check_shipment_preparation()
+        self.sudo().write({'prepared_by': False, 'prepared_at': False})
+        self._sync_transfer_activities()
+        return True
+
+    def action_refresh_available(self):
+        self._check_shipment_preparation()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def action_fill_prepared_shipment(self):
-        self._check_shipment_preparation()
+        self._claim_shipment_preparation()
         for line in self.line_ids:
             available = self._source_available_qty(line.product_id)
             requested = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
@@ -897,6 +1004,8 @@ class StockTransferRequest(models.Model):
         self._lock_request()
         if self.state != 'submitted':
             raise UserError(_('This request has already been processed for shipment.'))
+        if self.prepared_by and self.prepared_by != self.env.user and not self._is_manager():
+            raise UserError(_('Another employee is preparing this request.'))
         self._check_lines()
         request_products = set(self.line_ids.product_id)
         if set(quantities) - request_products:
@@ -928,12 +1037,11 @@ class StockTransferRequest(models.Model):
         self.sudo().write({'shipped_by': self.env.uid, 'shipped_at': fields.Datetime.now()})
         self._refresh_state()
         self.sudo().message_post(body=_('Stock shipment %s was validated.', picking.name), subtype_xmlid='mail.mt_note')
-        self.sudo().activity_feedback(['mail.mail_activity_data_todo'], user_id=self.env.uid)
-        self._schedule_transfer_activity(
-            self._warehouse_role_users(self.destination_warehouse_id, 'receiver'),
-            _('Stock transfer is ready for receipt'),
-            _('Request %s has shipped %s. Confirm the quantities received.', self.name, picking.name),
-        )
+        self._sync_transfer_activities()
+        self._notify_transfer(self.user_id, _('Stock transfer shipped'),
+            _('Request %s was shipped. Some requested quantities were not shipped; check the request details.', self.name)
+            if any(line.remaining_to_ship > 0 for line in self.line_ids)
+            else _('Request %s was shipped in full. Awaiting branch receipt.', self.name))
         return picking
 
     def action_confirm_receipt(self):
@@ -1019,7 +1127,13 @@ class StockTransferRequest(models.Model):
         if discrepancy_reason:
             body += ' ' + _('Discrepancy: %s', discrepancy_reason)
         self.sudo().message_post(body=body, subtype_xmlid='mail.mt_note')
-        self.sudo().activity_feedback(['mail.mail_activity_data_todo'], user_id=self.env.uid)
+        self._sync_transfer_activities()
+        if self.state == 'receipt_discrepancy':
+            self._notify_transfer(self.user_id | self.shipped_by,
+                _('Stock transfer receipt discrepancy'), _('Request %s has a receipt discrepancy. Reason: %s', self.name, discrepancy_reason))
+        else:
+            self._notify_transfer(self.user_id | self.shipped_by,
+                _('Stock transfer completed'), _('Request %s has been received and closed.', self.name))
         return picking
 
     def action_open_settlement(self):
@@ -1081,6 +1195,9 @@ class StockTransferRequest(models.Model):
                    method=_('Return to Source') if resolution == 'return' else _('Inventory Loss'),
                    reason=reason), subtype_xmlid='mail.mt_note')
         self._refresh_state()
+        self._sync_transfer_activities()
+        self._notify_transfer(self.user_id | self.shipped_by | self.received_by,
+            _('Stock transfer discrepancy settled'), _('A settlement was recorded for request %s. Review the remaining balance and status.', self.name))
         return True
 
     def _post_transit_loss(self, quantities, lot_quantities):
@@ -1160,7 +1277,35 @@ class StockTransferRequest(models.Model):
             record.sudo().picking_ids.filtered(lambda p: p.state not in ('done', 'cancel')).action_cancel()
             record.sudo().write({'state': 'cancelled'})
             record.sudo().message_post(body=_('Request cancelled by an authorized manager.'), subtype_xmlid='mail.mt_note')
+            record._sync_transfer_activities()
+            record._notify_transfer(record.user_id | record._warehouse_officers(), _('Stock transfer cancelled'), _('Request %s was cancelled.', record.name))
         return True
+
+    def action_request_remaining(self):
+        self.ensure_one()
+        self._lock_request()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        if not self._is_manager():
+            self._check_warehouse_access('requester')
+            if self.user_id != self.env.user:
+                raise AccessError(_('Only the requesting user may edit this draft.'))
+        if self.state != 'completed':
+            raise UserError(_('Only completed requests can be reordered.'))
+        if self.remaining_request_id:
+            self.remaining_request_id.check_access('read')
+            return self.remaining_request_id.get_formview_action()
+        lines = [Command.create({'product_id': line.product_id.id, 'uom_id': line.product_id.uom_id.id,
+                                 'requested_qty': line.remaining_to_ship})
+                 for line in self.line_ids if line.product_id.uom_id.compare(line.remaining_to_ship, 0) > 0]
+        if not lines:
+            raise UserError(_('No unshipped quantities remain.'))
+        vals = self._prepare_reorder_vals()
+        vals.update({'line_ids': lines, 'reorder_parent_id': False, 'remaining_parent_id': self.id,
+                     'user_id': self.env.uid})
+        child = self.sudo().with_company(self.company_id).create(vals)
+        self.sudo().write({'remaining_request_id': child.id})
+        self.sudo().message_post(body=_('Remaining quantities requested in %s.', child.name), subtype_xmlid='mail.mt_note')
+        return child.with_user(self.env.user).get_formview_action()
 
     def _prepare_reorder_vals(self):
         self.ensure_one()
@@ -1227,6 +1372,7 @@ class StockTransferRequest(models.Model):
                     ], limit=1)
                     if not existing:
                         child = self.sudo().with_company(request.company_id).create(request._prepare_reorder_vals())
+                        child._sync_transfer_activities()
                         request.message_post(
                             body=_('Automatic reorder request %s was created.', child.name),
                             subtype_xmlid='mail.mt_note',
@@ -1313,7 +1459,7 @@ class StockTransferRequestLine(models.Model):
                 raise AccessError(_('Only shipment quantities can be edited during preparation.'))
             self.check_access('write')
             for request in self.request_id.sorted('id'):
-                request._check_shipment_preparation()
+                request._claim_shipment_preparation()
             for line in self:
                 qty = vals['prepared_ship_qty']
                 requested = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)

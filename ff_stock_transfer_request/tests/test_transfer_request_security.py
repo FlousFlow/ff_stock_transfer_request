@@ -150,6 +150,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         )
         self.assertTrue(officer.has_group('ff_stock_transfer_request.group_transfer_request_officer'))
         officer.with_company(company).property_warehouse_id = source
+        second_officer = make_user('Second Officer', 'partial-transfer-second-officer', ['ff_stock_transfer_request.group_transfer_request_officer'])
+        second_officer.with_company(company).property_warehouse_id = source
+        manager = make_user('Transfer Manager', 'partial-transfer-manager', ['ff_stock_transfer_request.group_transfer_request_manager'])
         receiver = make_user(
             'Branch Receiver', 'partial-transfer-receiver',
             ['ff_stock_transfer_request.group_transfer_request_receiver'],
@@ -174,6 +177,11 @@ class TestStockTransferRequestSecurity(TransactionCase):
 
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == officer))
         self.assertTrue(request.with_user(officer).can_ship)
+        ship_type = 'ff_stock_transfer_request.activity_transfer_ship'
+        receive_type = 'ff_stock_transfer_request.activity_transfer_receive'
+        self.assertEqual(set(request.sudo().activity_search([ship_type]).user_id.ids), {officer.id, second_officer.id})
+        request._sync_transfer_activities()
+        self.assertEqual(len(request.sudo().activity_search([ship_type])), 2)
         self.assertFalse(request.with_user(requester).can_ship)
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(officer).run()
         self.assertEqual(action['context']['search_default_awaiting_ship'], 1)
@@ -195,6 +203,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertFalse(request.sudo().picking_ids)
         operational.action_fill_prepared_shipment()
         self.assertEqual(operational.shipment_line_ids.prepared_ship_qty, 5)
+        self.assertEqual(request.prepared_by, officer)
+        with self.assertRaisesRegex(UserError, 'Another employee'):
+            request.with_user(second_officer).action_fill_prepared_shipment()
         with self.assertRaises(AccessError):
             request.with_user(requester).write({'shipment_line_ids': [Command.update(request.line_ids.id, {'prepared_ship_qty': 2})]})
         with self.assertRaises(AccessError):
@@ -214,6 +225,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertTrue(request.with_user(receiver).can_receive)
         receipt_defaults = self.env['ff.stock.transfer.receive.wizard'].with_user(receiver).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])
         self.assertEqual(receipt_defaults['line_ids'][0][2]['expected_qty'], 3)
+        self.assertEqual(receipt_defaults['line_ids'][0][2]['quantity'], 0)
+        self.assertFalse(request.sudo().activity_search([ship_type]))
+        self.assertEqual(request.sudo().activity_search([receive_type]).user_id, receiver)
+        self.assertTrue(self.env['mail.message'].sudo().search_count([('model', '=', request._name), ('res_id', '=', request.id), ('partner_ids', 'in', [requester.partner_id.id]), ('message_type', '=', 'user_notification')]))
         self.assertTrue(request.has_discrepancy)
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == receiver))
 
@@ -227,12 +242,19 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.state, 'receipt_discrepancy')
         self.assertEqual(request.total_received_qty, 2)
         self.assertEqual(request.pending_receipt_qty, 1)
+        self.assertEqual(request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_discrepancy']).user_id, manager)
         self.assertTrue(request.has_discrepancy)
         self.assertEqual(request.receipt_discrepancy_reason, 'One unit was missing at the branch.')
         request.with_user(receiver)._receive_quantities({product: 1})
         request.invalidate_recordset()
         self.assertEqual(request.state, 'completed')
         self.assertEqual(request.pending_receipt_qty, 0)
+        self.assertFalse(request.sudo().activity_search([receive_type, 'ff_stock_transfer_request.activity_transfer_discrepancy']))
+        action = request.with_user(requester).action_request_remaining()
+        child = self.env[request._name].browse(action['res_id'])
+        self.assertEqual(child.line_ids.requested_qty, 2)
+        self.assertEqual(child.state, 'draft')
+        self.assertEqual(request.with_user(requester).action_request_remaining()['res_id'], child.id)
         self.assertTrue(request.transit_location_id)
         self.assertEqual(shipment.location_dest_id, request.transit_location_id)
         self.assertEqual(receipt.location_id, request.transit_location_id)

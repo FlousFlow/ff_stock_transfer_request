@@ -123,9 +123,9 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
                             continue
                         lot = self.env['stock.lot'].sudo().browse(lot_id)
                         lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
-                                            'lot_key': lot.id, 'lot_reference': lot.name, 'expected_qty': qty, 'quantity': 0.0 if settling else qty}))
+                                            'lot_key': lot.id, 'lot_reference': lot.name, 'expected_qty': qty, 'quantity': 0.0}))
                 else:
-                    lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id, 'expected_qty': remaining, 'quantity': 0.0 if settling else remaining}))
+                    lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id, 'expected_qty': remaining, 'quantity': 0.0}))
             values['line_ids'] = lines
         return values
 

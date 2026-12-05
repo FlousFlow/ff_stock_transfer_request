@@ -1884,3 +1884,229 @@ msgstr "المطلوب بوحدة المخزون"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__shipment_shortage_qty
 msgid "Not Shipped"
 msgstr "غير مشحون"
+
+
+#. module: ff_stock_transfer_request
+#: model:mail.activity.type,name:ff_stock_transfer_request.activity_transfer_ship
+msgid "Prepare Transfer Shipment"
+msgstr "تجهيز شحنة التحويل"
+
+
+#. module: ff_stock_transfer_request
+#: model:mail.activity.type,name:ff_stock_transfer_request.activity_transfer_receive
+msgid "Confirm Transfer Receipt"
+msgstr "تأكيد استلام التحويل"
+
+
+#. module: ff_stock_transfer_request
+#: model:mail.activity.type,name:ff_stock_transfer_request.activity_transfer_discrepancy
+msgid "Review Transfer Discrepancy"
+msgstr "مراجعة فرق التحويل"
+
+
+#. module: ff_stock_transfer_request
+#: model:mail.activity.type,name:ff_stock_transfer_request.activity_transfer_staffing
+msgid "Assign Transfer Staff"
+msgstr "تعيين موظفي التحويل"
+
+
+#. module: ff_stock_transfer_request
+#: model:mail.activity.type,name:ff_stock_transfer_request.activity_transfer_overdue
+msgid "Review Overdue Transfer"
+msgstr "مراجعة التحويل المتأخر"
+
+
+#. module: ff_stock_transfer_request
+#: model:mail.activity.type,name:ff_stock_transfer_request.activity_transfer_reorder
+msgid "Review Draft Reorder"
+msgstr "مراجعة مسودة إعادة الطلب"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Refresh Availability"
+msgstr "تحديث الرصيد المتاح"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Release Preparation"
+msgstr "تحرير التجهيز"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Release the request for another warehouse employee?"
+msgstr "هل تريد إتاحة الطلب لموظف مخزن آخر؟"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Request Remaining Quantities"
+msgstr "طلب الكميات المتبقية"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "No eligible employee is assigned to the next warehouse operation. Ask the manager to review assignments."
+msgstr "لا يوجد موظف معين للعملية التالية. اطلب من المدير مراجعة التعيينات."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Another employee is preparing this request."
+msgstr "موظف آخر يقوم بتجهيز هذا الطلب."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "No unshipped quantities remain."
+msgstr "لا توجد كميات غير مشحونة متبقية."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Prepare and ship the transfer request"
+msgstr "تجهيز وشحن طلب التحويل"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Confirm the quantities physically received"
+msgstr "تأكيد الكميات المستلمة فعليًا"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Review the open receipt discrepancy"
+msgstr "مراجعة فرق الاستلام المفتوح"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Assign an eligible warehouse employee to avoid a blocked transfer"
+msgstr "عين موظف مخزن مؤهلًا لتجنب تعطل التحويل"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Review the overdue stock transfer request"
+msgstr "مراجعة طلب التحويل المتأخر"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Review the automatically generated draft request"
+msgstr "مراجعة مسودة الطلب المنشأة تلقائيًا"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Transfer workflow stage ended."
+msgstr "انتهت مرحلة التحويل المخزني."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Open request %s to review the next action."
+msgstr "افتح الطلب %s لمراجعة الإجراء التالي."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Stock transfer shipped"
+msgstr "تم شحن طلب التحويل"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Request %s was shipped. Some requested quantities were not shipped; check the request details."
+msgstr "تم شحن الطلب %s. بعض الكميات لم تشحن؛ راجع تفاصيل الطلب."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Request %s was shipped in full. Awaiting branch receipt."
+msgstr "تم شحن الطلب %s بالكامل. بانتظار استلام الفرع."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Stock transfer receipt discrepancy"
+msgstr "فرق استلام التحويل"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Request %s has a receipt discrepancy. Reason: %s"
+msgstr "يوجد فرق استلام في الطلب %s. السبب: %s"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Stock transfer completed"
+msgstr "اكتمل التحويل المخزني"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Request %s has been received and closed."
+msgstr "تم استلام الطلب %s وإغلاقه."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Stock transfer discrepancy settled"
+msgstr "تمت تسوية فرق التحويل"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "A settlement was recorded for request %s. Review the remaining balance and status."
+msgstr "تم تسجيل تسوية للطلب %s. راجع الرصيد المتبقي والحالة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Stock transfer cancelled"
+msgstr "تم إلغاء التحويل المخزني"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Request %s was cancelled."
+msgstr "تم إلغاء الطلب %s."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Remaining quantities requested in %s."
+msgstr "تم طلب الكميات المتبقية في %s."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Enter the actual delivered quantities or use Receive All after physically checking the shipment."
+msgstr "أدخل الكميات المستلمة فعليًا أو استخدم استلام الكل بعد مراجعة الشحنة."

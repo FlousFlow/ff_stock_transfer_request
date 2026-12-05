@@ -24,6 +24,9 @@
                     <button name="action_submit" type="object" string="Submit Request" class="btn-primary" invisible="not can_submit"/>
                     <button name="action_ship_prepared" type="object" string="Confirm Shipment" class="btn-primary" invisible="not can_ship" confirm="Ship only the quantities entered in the shipment column?"/>
                     <button name="action_fill_prepared_shipment" type="object" string="Fill Available Quantities" invisible="not can_ship"/>
+                    <button name="action_refresh_available" type="object" string="Refresh Availability" invisible="not can_ship"/>
+                    <button name="action_release_preparation" type="object" string="Release Preparation" invisible="not can_release_preparation" confirm="Release the request for another warehouse employee?"/>
+                    <button name="action_request_remaining" type="object" string="Request Remaining Quantities" invisible="not can_request_remaining"/>
                     <button name="action_confirm_receipt" type="object" string="Confirm Receipt" class="btn-primary" invisible="not can_receive"/>
                     <button name="action_open_settlement" type="object" string="Settle Discrepancy" invisible="not can_settle"/>
                     <button name="action_reorder" type="object" string="Reorder" invisible="not can_reorder"/>
@@ -35,6 +38,7 @@
                 <sheet>
                     <field name="can_edit" invisible="1"/><field name="can_submit" invisible="1"/>
                     <field name="can_ship" invisible="1"/><field name="can_receive" invisible="1"/>
+                    <field name="can_release_preparation" invisible="1"/><field name="can_request_remaining" invisible="1"/><field name="staffing_warning" invisible="1"/>
                     <field name="can_settle" invisible="1"/><field name="can_cancel" invisible="1"/>
                     <field name="can_reorder" invisible="1"/><field name="can_stop_reorder" invisible="1"/>
                     <field name="allowed_warehouse_ids" invisible="1"/><field name="warehouse_locked" invisible="1"/>
@@ -53,6 +57,7 @@
                     <div class="alert alert-info" role="status" invisible="state != 'awaiting_receipt' or can_receive">
                         Waiting for the branch receiver to confirm delivery.
                     </div>
+                    <div class="alert alert-warning" role="alert" invisible="not staffing_warning">No eligible employee is assigned to the next warehouse operation. Ask the manager to review assignments.</div>
                     <group>
                         <group>
                             <field name="company_id" readonly="id != False" groups="base.group_multi_company"/>
@@ -62,6 +67,8 @@
                         <group>
                             <field name="user_id" readonly="1" invisible="state == 'draft'"/>
                             <field name="request_date" readonly="1" invisible="state == 'draft'"/>
+                            <field name="prepared_by" invisible="not prepared_by or state != 'submitted'"/>
+                            <field name="remaining_request_id" invisible="not remaining_request_id"/>
                             <field name="requested_delivery_date" readonly="not can_edit"/>
                             <field name="decline_reason" invisible="state != 'declined'"/>
                             <field name="receipt_discrepancy_reason" invisible="not receipt_discrepancy_reason"/>
@@ -90,7 +97,7 @@
                                     <field name="shipped_qty" column_invisible="parent.state in ('draft', 'submitted')" readonly="1"/>
                                     <field name="received_qty" column_invisible="parent.state in ('draft', 'submitted')" readonly="1"/>
                                     <field name="awaiting_receipt" column_invisible="parent.state in ('draft', 'submitted')" readonly="1"/>
-                                    <field name="remaining_to_ship" column_invisible="parent.state in ('draft', 'submitted')" readonly="1" optional="hide"/>
+                                    <field name="remaining_to_ship" string="Not Shipped" column_invisible="parent.state in ('draft', 'submitted')" readonly="1" optional="show"/>
                                     <field name="settled_return_qty" column_invisible="parent.state in ('draft', 'submitted')" readonly="1" optional="hide"/>
                                     <field name="settled_loss_qty" column_invisible="parent.state in ('draft', 'submitted')" readonly="1" optional="hide"/>
                                     <field name="has_discrepancy" column_invisible="1"/>

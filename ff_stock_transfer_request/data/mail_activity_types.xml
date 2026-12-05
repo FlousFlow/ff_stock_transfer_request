@@ -1,0 +1,8 @@
+<odoo>
+    <record id="activity_transfer_ship" model="mail.activity.type"><field name="name">Prepare Transfer Shipment</field><field name="res_model">ff.stock.transfer.request</field></record>
+    <record id="activity_transfer_receive" model="mail.activity.type"><field name="name">Confirm Transfer Receipt</field><field name="res_model">ff.stock.transfer.request</field></record>
+    <record id="activity_transfer_discrepancy" model="mail.activity.type"><field name="name">Review Transfer Discrepancy</field><field name="res_model">ff.stock.transfer.request</field></record>
+    <record id="activity_transfer_staffing" model="mail.activity.type"><field name="name">Assign Transfer Staff</field><field name="res_model">ff.stock.transfer.request</field></record>
+    <record id="activity_transfer_overdue" model="mail.activity.type"><field name="name">Review Overdue Transfer</field><field name="res_model">ff.stock.transfer.request</field></record>
+    <record id="activity_transfer_reorder" model="mail.activity.type"><field name="name">Review Draft Reorder</field><field name="res_model">ff.stock.transfer.request</field></record>
+</odoo>

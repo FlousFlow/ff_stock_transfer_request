@@ -59,3 +59,7 @@ Assign each employee's standard Default Warehouse (`res.users.property_warehouse
 
 ### Direct shipment preparation (20.0.1.0.24)
 Assigned source officers see stock-unit requested, unreserved available, editable quantity to ship, and unshipped quantity directly on the submitted request. Quantities initially start at zero; Fill Available Quantities is optional and does not post stock. Confirm Shipment validates only the explicitly prepared quantities against current availability and the original request. Original request lines cannot be changed, added or removed during preparation. The standard native picking and receipt process remains unchanged. Older submitted requests also start with zero prepared quantities after upgrade.
+
+
+### Workflow task and notification management (20.0.1.0.25)
+Dedicated automated activities are synchronized by workflow stage, including staffing fallback and overdue review (requested delivery date). Manual To Dos are not touched. Direct notifications are sent to eligible recipients through standard Odoo mail notifications according to their preferences. Shipment preparation is claimed on first edit/fill, released explicitly by its owner or manager. Receipt starts at zero and Receive All is explicit. A completed short shipment can generate one linked draft for its unshipped quantities in stock units. Existing generic legacy To Do activities are retained for administrator review, as they cannot be reliably distinguished from other manual/automated work.

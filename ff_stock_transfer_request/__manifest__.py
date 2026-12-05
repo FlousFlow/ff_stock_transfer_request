@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.24',
+    'version': '20.0.1.0.25',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """
@@ -22,6 +22,7 @@ warehouse roles are included.
         'security/security.xml',
         'security/ir.access.csv',
         'data/sequence.xml',
+        'data/mail_activity_types.xml',
         'data/ir_cron.xml',
         'views/stock_transfer_request_views.xml',
         'views/stock_transfer_request_wizard_views.xml',

@@ -8,4 +8,12 @@
         <field name="interval_type">days</field>
         <field name="active">True</field>
     </record>
+    <record id="ir_cron_sync_stock_transfer_activities" model="ir.cron">
+        <field name="name">Synchronize Stock Transfer Activities</field>
+        <field name="model_id" ref="model_ff_stock_transfer_request"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_transfer_activities()</field>
+        <field name="interval_number">1</field><field name="interval_type">hours</field>
+        <field name="active">True</field>
+    </record>
 </odoo>
