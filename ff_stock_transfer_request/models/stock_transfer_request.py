@@ -1,4 +1,5 @@
 from collections import defaultdict
+from math import isfinite
 
 from odoo import Command, api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -72,7 +73,7 @@ class StockPicking(models.Model):
     def button_validate(self):
         result = super().button_validate()
         if result is True:
-            requests = self.filtered('transfer_request_id').mapped('transfer_request_id')
+            requests = self.filtered('transfer_request_id').mapped('transfer_request_id').sudo()
             if requests:
                 requests._refresh_state()
         return result
@@ -126,8 +127,12 @@ class StockTransferRequest(models.Model):
     state = fields.Selection([
         ('draft', 'Draft'), ('submitted', 'Submitted'), ('partially_shipped', 'Partially Shipped'),
         ('awaiting_receipt', 'Shipped / Awaiting Receipt'), ('partially_received', 'Partially Received'),
+        ('receipt_discrepancy', 'Receipt Discrepancy Pending'),
         ('completed', 'Completed'), ('declined', 'Declined'), ('cancelled', 'Cancelled'),
     ], string='Status', default='draft', required=True, tracking=True, index=True)
+    transit_location_id = fields.Many2one(
+        'stock.location', string='Shipment Transit Location', readonly=True, copy=False, check_company=True,
+    )
     decline_reason = fields.Text(string='Decline Reason', readonly=True, copy=False, tracking=True)
     receipt_discrepancy_reason = fields.Text(string='Receipt Discrepancy', readonly=True, copy=False, tracking=True)
     receipt_confirmed = fields.Boolean(string='Receipt Confirmed', readonly=True, copy=False, tracking=True)
@@ -190,9 +195,32 @@ class StockTransferRequest(models.Model):
     def create(self, vals_list):
         sequence = self.env['ir.sequence']
         for vals in vals_list:
-            vals.setdefault('name', sequence.next_by_code('ff.stock.transfer.request') or 'New')
+            if not self.env.su:
+                self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+                allowed = {'name', 'request_date', 'company_id', 'user_id', 'pos_config_id',
+                           'source_warehouse_id', 'destination_warehouse_id', 'line_ids',
+                           'requested_delivery_date', 'reorder_enabled', 'reorder_interval_days',
+                           'reorder_parent_id'}
+                if set(vals) - allowed or vals.get('user_id', self.env.uid) != self.env.uid:
+                    raise AccessError(_('Only draft request details can be supplied when creating a request.'))
+                if vals.get('reorder_parent_id'):
+                    parent = self.browse(vals['reorder_parent_id'])
+                    parent.check_access('read')
+                    if parent.state != 'completed' or parent.user_id != self.env.user or parent.pos_config_id.id != vals.get('pos_config_id'):
+                        raise AccessError(_('Invalid reorder source request.'))
+            vals['name'] = sequence.next_by_code('ff.stock.transfer.request') or 'New'
+            vals.update({
+                'state': 'draft', 'receipt_confirmed': False, 'receipt_discrepancy_reason': False,
+                'decline_reason': False, 'submitted_by': False, 'submitted_at': False,
+                'shipped_by': False, 'shipped_at': False, 'received_by': False, 'received_at': False,
+                'next_reorder_date': False, 'transit_location_id': False,
+                'request_date': fields.Datetime.now(), 'picking_ids': [], 'outgoing_picking_ids': [],
+                'incoming_picking_ids': [], 'reorder_child_ids': [],
+            })
             vals.setdefault('user_id', self.env.uid)
             vals.setdefault('company_id', self.env.company.id)
+            if not self.env.su and vals['company_id'] not in self.env.companies.ids:
+                raise AccessError(_('The request company is not allowed.'))
             company = self.env['res.company'].browse(vals['company_id'])
             source = self.with_company(company)._default_source_warehouse()
             if not source:
@@ -206,7 +234,7 @@ class StockTransferRequest(models.Model):
         for record in records:
             if not record.pos_config_id or not record.destination_warehouse_id:
                 raise UserError(_('Select a branch point of sale with a configured warehouse.'))
-            if record.pos_config_id.company_id != record.company_id:
+            if not record.pos_config_id.active or record.pos_config_id.company_id != record.company_id:
                 raise ValidationError(_('The selected point of sale must belong to the request company.'))
             record._check_warehouse_access('requester')
         return records
@@ -218,33 +246,48 @@ class StockTransferRequest(models.Model):
         }
         if set(vals) and set(vals) <= computed_fields:
             return super().write(vals)
-        protected = {'company_id', 'user_id', 'source_warehouse_id', 'destination_warehouse_id', 'state',
-                     'submitted_by', 'submitted_at', 'shipped_by', 'shipped_at', 'received_by', 'received_at',
-                     'receipt_confirmed', 'receipt_discrepancy_reason', 'decline_reason', 'picking_ids'}
-        if protected.intersection(vals) and not self.env.su:
-            raise AccessError(_('Workflow and warehouse fields can only be changed by the request actions.'))
-        if not self.env.su and self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_user'):
+        if not self.env.su:
             allowed = {'line_ids', 'requested_delivery_date', 'reorder_enabled', 'reorder_interval_days', 'pos_config_id'}
             if set(vals) - allowed:
-                raise AccessError(_('You can only update branch request details while the request is in draft.'))
-            for record in self:
+                raise AccessError(_('Workflow and warehouse fields can only be changed by the request actions.'))
+            self.check_access('write')
+            self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+            for record in self.sorted('id'):
+                record._lock_request()
                 if record.state != 'draft':
                     raise UserError(_('Only draft requests can be edited.'))
-                record._check_role('ff_stock_transfer_request.group_transfer_request_user')
+                if not record._is_manager() and record.user_id != self.env.user:
+                    raise AccessError(_('Only the requesting user may edit this draft.'))
                 record._check_warehouse_access('requester')
-                if vals.get('pos_config_id'):
+                if 'pos_config_id' in vals:
                     pos = self.env['pos.config'].sudo().browse(vals['pos_config_id']).exists()
-                    if not pos or self.env.user not in pos.transfer_request_user_ids:
+                    if not pos or not pos.active or pos.company_id != record.company_id:
+                        raise ValidationError(_('A branch point of sale is required for transfer requests.'))
+                    if not record._is_manager() and self.env.user not in pos.transfer_request_user_ids:
                         raise AccessError(_('You are not assigned to the selected point of sale.'))
-                    vals = dict(vals, destination_warehouse_id=pos.warehouse_id.id)
-                if 'pos_config_id' in vals and not vals['pos_config_id']:
-                    raise ValidationError(_('A branch point of sale is required for transfer requests.'))
+            if 'pos_config_id' in vals and self:
+                vals = dict(vals, destination_warehouse_id=pos.warehouse_id.id)
         if 'source_warehouse_id' in vals:
             for record in self:
                 expected = record.company_id.ff_transfer_request_main_warehouse_id
                 if vals['source_warehouse_id'] != expected.id:
                     raise AccessError(_('The source warehouse is controlled by the configured main warehouse.'))
         return super().write(vals)
+
+    def _lock_request(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.flush_recordset(['state', 'receipt_confirmed'])
+        self.env.cr.execute("SELECT id FROM ff_stock_transfer_request WHERE id = %s FOR UPDATE", (self.id,))
+        self.invalidate_recordset()
+
+    def unlink(self):
+        self.check_access('unlink')
+        for record in self.sorted('id'):
+            record._lock_request()
+            if record.state != 'draft' or record.sudo().picking_ids or record.sudo().reorder_child_ids:
+                raise UserError(_('Only unused draft requests can be deleted.'))
+        return super().unlink()
 
     @api.depends('picking_ids')
     def _compute_picking_count(self):
@@ -269,7 +312,7 @@ class StockTransferRequest(models.Model):
         for record in self:
             shipped = record._done_qty_by_product('ship') if record.id else {}
             received = record._done_qty_by_product('receive') if record.id else {}
-            requested = sum(record.line_ids.mapped('requested_qty'))
+            requested = sum(line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) for line in record.line_ids if line.product_id and line.uom_id)
             shipped_total = received_total = 0.0
             discrepancy = False
             for line in record.line_ids:
@@ -277,15 +320,15 @@ class StockTransferRequest(models.Model):
                 line.received_qty = max(received.get(line.product_id.id, 0.0), 0.0)
                 shipped_total += line.shipped_qty
                 received_total += line.received_qty
-                discrepancy |= line.received_qty > line.shipped_qty or line.shipped_qty > line.requested_qty
-                if record.state in ('awaiting_receipt', 'partially_received', 'completed'):
-                    discrepancy |= line.shipped_qty < line.requested_qty
+                discrepancy |= line.received_qty > line.shipped_qty or line.shipped_qty > line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
+                if record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy', 'completed'):
+                    discrepancy |= line.shipped_qty < line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
             record.total_requested_qty = requested
             record.total_shipped_qty = shipped_total
             record.total_received_qty = received_total
             record.pending_ship_qty = max(requested - shipped_total, 0.0)
             record.pending_receipt_qty = max(shipped_total - received_total, 0.0)
-            record.has_discrepancy = discrepancy or received_total < shipped_total and record.state in ('completed', 'cancelled')
+            record.has_discrepancy = discrepancy or received_total < shipped_total and record.state in ('completed', 'receipt_discrepancy', 'cancelled')
 
     @api.constrains('source_warehouse_id', 'destination_warehouse_id', 'company_id', 'pos_config_id')
     def _check_warehouses(self):
@@ -301,7 +344,7 @@ class StockTransferRequest(models.Model):
                 raise ValidationError(_('Both warehouses must belong to the request company.'))
 
     def _is_manager(self):
-        return self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_manager')
+        return self.env.su or self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_manager')
 
     def _check_role(self, group_xmlid):
         if not (self._is_manager() or self.env.user.has_group(group_xmlid)):
@@ -309,6 +352,9 @@ class StockTransferRequest(models.Model):
 
     def _check_warehouse_access(self, role):
         self.ensure_one()
+        self.check_access('read')
+        if not self.env.su and self.company_id not in self.env.companies:
+            raise AccessError(_('The request company is not allowed.'))
         if self._is_manager():
             return True
         assigned = getattr(self.env.user, 'property_warehouse_id', self.env['stock.warehouse'])
@@ -330,8 +376,6 @@ class StockTransferRequest(models.Model):
             return True
         if role == 'source':
             raise AccessError(_('You are not authorized to operate this warehouse.'))
-        if role == 'destination' and self.env.user in warehouse.transfer_request_receiver_ids:
-            return True
         raise AccessError(_('You are not authorized to operate this warehouse.'))
 
     def _schedule_transfer_activity(self, users, summary, note):
@@ -361,11 +405,15 @@ class StockTransferRequest(models.Model):
                 line.uom_id._compute_quantity(1.0, line.product_id.uom_id)
             except (UserError, ValueError):
                 raise ValidationError(_('The unit of measure must be compatible with the product UoM.'))
-            if line.requested_qty <= 0:
+            if not isfinite(line.requested_qty) or line.requested_qty <= 0:
                 raise ValidationError(_('Requested quantities must be positive.'))
 
     def action_submit(self):
-        for record in self:
+        for record in self.sorted('id'):
+            record._check_role('ff_stock_transfer_request.group_transfer_request_user')
+            record._lock_request()
+            if not record._is_manager() and record.user_id != self.env.user:
+                raise AccessError(_('Only the requesting user may edit this draft.'))
             if record.state != 'draft':
                 raise UserError(_('Only draft requests can be submitted.'))
             if not record.pos_config_id:
@@ -392,6 +440,7 @@ class StockTransferRequest(models.Model):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
         self._check_warehouse_access('source')
+        self._lock_request()
         if self.state != 'submitted':
             raise UserError(_('Only submitted requests can be declined.'))
         reason = (reason or '').strip()
@@ -427,7 +476,7 @@ class StockTransferRequest(models.Model):
     def _transit_location(self):
         self.ensure_one()
         request = self.sudo()
-        location = request.company_id.ff_transfer_request_transit_location_id or request.company_id.internal_transit_location_id
+        location = request.transit_location_id or request.company_id.ff_transfer_request_transit_location_id or request.company_id.internal_transit_location_id
         if not location or location.usage != 'transit' or location.company_id not in (request.company_id, self.env['res.company']):
             raise UserError(_('Configure a valid transit location before shipping requests.'))
         return location
@@ -437,6 +486,7 @@ class StockTransferRequest(models.Model):
         request = self.sudo()
         transit = request._transit_location()
         if stage == 'ship':
+            request.transit_location_id = transit
             picking_type = request.source_warehouse_id.out_type_id
             source, destination = request.source_warehouse_id.lot_stock_id, transit
         else:
@@ -489,20 +539,21 @@ class StockTransferRequest(models.Model):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
         self._check_warehouse_access('source')
+        self._lock_request()
         if self.state != 'submitted':
             raise UserError(_('This request has already been processed for shipment.'))
         self._check_lines()
         request_products = set(self.line_ids.product_id)
         if set(quantities) - request_products:
             raise ValidationError(_('Only products on this request can be shipped.'))
-        if any(float_compare(qty, 0.0, precision_digits=6) < 0 for qty in quantities.values()):
+        if any(not isfinite(qty) or qty < 0 for qty in quantities.values()):
             raise ValidationError(_('Shipment quantities cannot be negative.'))
         if not any(qty > 0 for qty in quantities.values()):
             raise ValidationError(_('Enter at least one positive shipment quantity.'))
         shipped = self._done_qty_by_product('ship')
         for product, qty in quantities.items():
             line = self.line_ids.filtered(lambda l: l.product_id == product)[:1]
-            outstanding = line.product_id.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0)
+            outstanding = line.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0)
             if float_compare(qty, outstanding, precision_digits=6) > 0:
                 raise ValidationError(_('Shipment quantity for %s exceeds the outstanding request quantity.', product.display_name))
             available_qty = self.env['stock.quant'].sudo()._get_available_quantity(
@@ -535,7 +586,7 @@ class StockTransferRequest(models.Model):
     def action_confirm_receipt(self):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
-        if self.state not in ('awaiting_receipt', 'partially_received'):
+        if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('There is no outstanding shipment to receive.'))
         self._check_warehouse_access('receiver')
         return {
@@ -548,7 +599,8 @@ class StockTransferRequest(models.Model):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
         self._check_warehouse_access('receiver')
-        if self.state not in ('awaiting_receipt', 'partially_received') or self.receipt_confirmed:
+        self._lock_request()
+        if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('This request no longer has an open receipt to confirm.'))
         shipped, received = self._done_qty_by_product('ship'), self._done_qty_by_product('receive')
         request_products = set(self.line_ids.product_id)
@@ -559,7 +611,7 @@ class StockTransferRequest(models.Model):
             product = line.product_id
             qty = quantities.get(product, 0.0)
             outstanding = shipped.get(product.id, 0.0) - received.get(product.id, 0.0)
-            if float_compare(qty, 0.0, precision_digits=6) < 0:
+            if not isfinite(qty) or qty < 0:
                 raise ValidationError(_('Receipt quantities cannot be negative.'))
             if float_compare(qty, outstanding, precision_digits=6) > 0:
                 raise ValidationError(_('Receipt quantity for %s exceeds the shipped quantity awaiting receipt.', product.display_name))
@@ -593,7 +645,7 @@ class StockTransferRequest(models.Model):
         for record in self:
             record._compute_totals()
             if record.receipt_confirmed:
-                state = 'completed'
+                state = 'receipt_discrepancy' if any(line.awaiting_receipt > 0 for line in record.line_ids) else 'completed'
             elif record.total_received_qty:
                 state = 'partially_received'
             elif record.total_shipped_qty:
@@ -610,12 +662,13 @@ class StockTransferRequest(models.Model):
                 )
 
     def action_cancel(self):
-        for record in self:
+        for record in self.sorted('id'):
+            record._lock_request()
             if not self._is_manager():
                 raise AccessError(_('Only a warehouse manager can cancel a request.'))
-            if record.picking_ids.filtered(lambda p: p.state == 'done'):
+            if record.state not in ('draft', 'submitted') or record.picking_ids.filtered(lambda p: p.state == 'done'):
                 raise UserError(_('A request with completed stock operations cannot be cancelled.'))
-            record.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel')).action_cancel()
+            record.sudo().picking_ids.filtered(lambda p: p.state not in ('done', 'cancel')).action_cancel()
             record.sudo().write({'state': 'cancelled'})
             record.sudo().message_post(body=_('Request cancelled by an authorized manager.'), subtype_xmlid='mail.mt_note')
         return True
@@ -627,7 +680,7 @@ class StockTransferRequest(models.Model):
             'user_id': self.user_id.id,
             'pos_config_id': self.pos_config_id.id,
             'source_warehouse_id': self.source_warehouse_id.id,
-            'reorder_enabled': self.reorder_enabled,
+            'reorder_enabled': False,
             'reorder_interval_days': self.reorder_interval_days,
             'reorder_parent_id': self.id,
             'line_ids': [Command.create({
@@ -639,17 +692,22 @@ class StockTransferRequest(models.Model):
 
     def action_reorder(self):
         self.ensure_one()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        self._lock_request()
+        if not self._is_manager() and self.user_id != self.env.user:
+            raise AccessError(_('Only the requesting user may edit this draft.'))
         if self.state != 'completed':
             raise UserError(_('Only completed requests can be reordered.'))
         existing = self.search([
             ('reorder_parent_id', '=', self.id),
-            ('state', 'not in', ('completed', 'cancelled')),
+            ('state', 'not in', ('completed', 'cancelled', 'declined')),
         ], limit=1)
         if existing:
             return existing.get_formview_action()
-        request = self.create(self._prepare_reorder_vals())
-        self.message_post(body=_('A reorder request %s was created.', request.name), subtype_xmlid='mail.mt_note')
-        return request.get_formview_action()
+        request = self.sudo().with_company(self.company_id).create(self._prepare_reorder_vals())
+        request.with_user(self.env.user).check_access('read')
+        self.sudo().message_post(body=_('A reorder request %s was created.', request.name), subtype_xmlid='mail.mt_note')
+        return request.with_user(self.env.user).get_formview_action()
 
     @api.model
     def _cron_create_automatic_reorders(self):
@@ -661,20 +719,26 @@ class StockTransferRequest(models.Model):
             '|', ('next_reorder_date', '=', False), ('next_reorder_date', '<=', today),
         ])
         for request in requests:
-            if not request.next_reorder_date:
+            with self.env.cr.savepoint():
+                request._lock_request()
+                if not request.next_reorder_date:
+                    request.write({'next_reorder_date': fields.Date.add(today, days=request.reorder_interval_days)})
+                    continue
+                if request.next_reorder_date > today:
+                    continue
+                if not request.pos_config_id.active or request.user_id not in request.pos_config_id.transfer_request_user_ids:
+                    continue
+                existing = self.sudo().search([
+                    ('reorder_parent_id', '=', request.id),
+                    ('state', 'not in', ('completed', 'cancelled', 'declined')),
+                ], limit=1)
+                if not existing:
+                    child = self.sudo().with_company(request.company_id).create(request._prepare_reorder_vals())
+                    request.message_post(
+                        body=_('Automatic reorder request %s was created.', child.name),
+                        subtype_xmlid='mail.mt_note',
+                    )
                 request.write({'next_reorder_date': fields.Date.add(today, days=request.reorder_interval_days)})
-                continue
-            existing = self.search([
-                ('reorder_parent_id', '=', request.id),
-                ('state', 'not in', ('completed', 'cancelled')),
-            ], limit=1)
-            if not existing:
-                child = self.create(request._prepare_reorder_vals())
-                request.message_post(
-                    body=_('Automatic reorder request %s was created.', child.name),
-                    subtype_xmlid='mail.mt_note',
-                )
-            request.write({'next_reorder_date': fields.Date.add(today, days=request.reorder_interval_days)})
         return True
 
     def action_view_pickings(self):
@@ -703,6 +767,27 @@ class StockTransferRequestLine(models.Model):
     awaiting_receipt = fields.Float(compute='_compute_quantities', string='Awaiting Receipt', digits='Product Unit')
     has_discrepancy = fields.Boolean(compute='_compute_quantities')
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for request in self.env['ff.stock.transfer.request'].browse(
+            sorted({vals['request_id'] for vals in vals_list if vals.get('request_id')})
+        ):
+            request._lock_request()
+            if request.state != 'draft':
+                raise UserError(_('Request lines can only be changed while the request is in draft.'))
+            if not self.env.su:
+                request.check_access('write')
+        return super().create(vals_list)
+
+    def unlink(self):
+        for request in self.request_id.sorted('id'):
+            request._lock_request()
+            if request.state != 'draft':
+                raise UserError(_('Request lines can only be changed while the request is in draft.'))
+            if not self.env.su:
+                request.check_access('write')
+        return super().unlink()
+
     @api.constrains('request_id', 'product_id')
     def _check_unique_product(self):
         for line in self:
@@ -726,10 +811,15 @@ class StockTransferRequestLine(models.Model):
                 )
                 if changed:
                     raise UserError(_('Request lines can only be changed while the request is in draft.'))
+        if protected_fields.intersection(vals):
+            for request in self.request_id.sorted('id'):
+                request._lock_request()
         if not self.env.su and vals.get('request_id'):
             target_request = self.env['ff.stock.transfer.request'].browse(vals['request_id']).exists()
             if target_request:
                 target_request.check_access('write')
+                if target_request.state != 'draft':
+                    raise UserError(_('Request lines can only be changed while the request is in draft.'))
         return super().write(vals)
 
     @api.onchange('product_id')
@@ -747,14 +837,14 @@ class StockTransferRequestLine(models.Model):
                 received = line.request_id._done_qty_by_product('receive').get(line.product_id.id, 0.0)
             line.shipped_qty = shipped
             line.received_qty = received
-            line.remaining_to_ship = max(line.product_id.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) - shipped, 0.0) if line.product_id else 0.0
+            line.remaining_to_ship = max(line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) - shipped, 0.0) if line.product_id else 0.0
             line.awaiting_receipt = max(shipped - received, 0.0)
-            line.has_discrepancy = received > shipped or shipped > (line.product_id.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) if line.product_id else 0.0)
+            line.has_discrepancy = received > shipped or shipped > (line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) if line.product_id else 0.0)
 
     @api.constrains('requested_qty', 'product_id', 'uom_id')
     def _check_line(self):
         for line in self:
-            if line.requested_qty <= 0:
+            if not isfinite(line.requested_qty) or line.requested_qty <= 0:
                 raise ValidationError(_('Requested quantity must be positive.'))
             if line.product_id:
                 try:

@@ -178,6 +178,13 @@ class TestStockTransferRequestSecurity(TransactionCase):
         request.with_user(requester).action_submit()
 
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == officer))
+        wizard = self.env['ff.stock.transfer.ship.wizard'].with_user(officer).create({
+            'request_id': request.id,
+            'line_ids': [Command.create({'product_id': product.id, 'uom_id': product.uom_id.id, 'quantity': 0})],
+        })
+        with self.assertRaisesRegex(ValidationError, 'positive shipment quantity'):
+            wizard.action_ship()
+        self.assertFalse(request.sudo().picking_ids)
         shipment = request.with_user(officer)._ship_quantities({product: 3})
         request.invalidate_recordset()
         self.assertEqual(shipment.state, 'done')
@@ -194,11 +201,15 @@ class TestStockTransferRequestSecurity(TransactionCase):
         )
         request.invalidate_recordset()
         self.assertEqual(receipt.state, 'done')
-        self.assertEqual(request.state, 'completed')
+        self.assertEqual(request.state, 'receipt_discrepancy')
         self.assertEqual(request.total_received_qty, 2)
         self.assertEqual(request.pending_receipt_qty, 1)
         self.assertTrue(request.has_discrepancy)
         self.assertEqual(request.receipt_discrepancy_reason, 'One unit was missing at the branch.')
+        request.with_user(receiver)._receive_quantities({product: 1})
+        request.invalidate_recordset()
+        self.assertEqual(request.state, 'completed')
+        self.assertEqual(request.pending_receipt_qty, 0)
 
     def test_warehouse_officer_can_decline_only_with_a_reason(self):
         company = self.env.company

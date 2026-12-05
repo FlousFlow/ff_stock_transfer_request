@@ -1,3 +1,5 @@
+from math import isfinite
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
@@ -19,28 +21,22 @@ class StockTransferRequestShipWizard(models.TransientModel):
             values['line_ids'] = [(0, 0, {
                 'product_id': line.product_id.id,
                 'uom_id': line.product_id.uom_id.id,
-                'quantity': max(line.product_id.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) - shipped.get(line.product_id.id, 0.0), 0.0),
+                'quantity': max(line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) - shipped.get(line.product_id.id, 0.0), 0.0),
             }) for line in request.line_ids]
         return values
 
     def action_ship(self):
         self.ensure_one()
-        quantities = {line.product_id: line.quantity for line in self.line_ids if line.product_id and line.quantity > 0}
-        if not quantities:
-            # Odoo 20 may not flush unchanged default values from an editable
-            # one2many before a transient button RPC. Rebuild the suggested
-            # outstanding quantities so the default Ship action remains safe.
-            request = self.request_id
-            shipped = request._done_qty_by_product('ship')
-            quantities = {
-                line.product_id: max(
-                    line.product_id.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
-                    - shipped.get(line.product_id.id, 0.0), 0.0,
-                )
-                for line in request.line_ids
-            }
-            quantities = {product: qty for product, qty in quantities.items() if qty > 0}
-        if not quantities:
+        if not self.line_ids:
+            raise ValidationError(_('No shipment lines are available to confirm.'))
+        quantities = {}
+        for line in self.line_ids:
+            if not line.product_id or line.product_id in quantities or line.uom_id != line.product_id.uom_id:
+                raise ValidationError(_('Invalid or duplicate transfer product lines.'))
+            if not isfinite(line.quantity) or line.quantity < 0:
+                raise ValidationError(_('Shipment quantities cannot be negative.'))
+            quantities[line.product_id] = line.quantity
+        if not any(qty > 0 for qty in quantities.values()):
             raise ValidationError(_('Enter at least one positive shipment quantity.'))
         self.request_id._ship_quantities(quantities)
         return {'type': 'ir.actions.act_window_close'}
@@ -82,7 +78,15 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
         self.ensure_one()
         if not self.line_ids:
             raise ValidationError(_('No shipment lines are available to confirm.'))
-        quantities = {line.product_id: line.quantity for line in self.line_ids if line.product_id}
+        quantities = {}
+        for line in self.line_ids:
+            if not line.product_id or line.product_id in quantities or line.uom_id != line.product_id.uom_id:
+                raise ValidationError(_('Invalid or duplicate transfer product lines.'))
+            if not isfinite(line.quantity) or line.quantity < 0:
+                raise ValidationError(_('Receipt quantities cannot be negative.'))
+            quantities[line.product_id] = line.quantity
+        if set(quantities) != set(self.request_id.line_ids.product_id):
+            raise ValidationError(_('All request products must be included in the receipt.'))
         self.request_id._receive_quantities(quantities, self.discrepancy_reason)
         return {'type': 'ir.actions.act_window_close'}
 
