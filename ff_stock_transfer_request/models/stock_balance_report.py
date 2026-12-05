@@ -1,4 +1,7 @@
-from odoo import api, fields, models, tools
+from math import ceil
+
+from odoo import api, fields, models, tools, Command
+from odoo.exceptions import AccessError, UserError
 
 
 class StockBalanceReport(models.Model):
@@ -53,6 +56,70 @@ class StockBalanceReport(models.Model):
         self._flush_balance_sources()
         self.invalidate_recordset(flush=False)
         return super().export_data(fields_to_export)
+
+    def action_create_transfer_request(self):
+        """Create a regular editable draft from the selected, accessible rows."""
+        Request = self.env['ff.stock.transfer.request']
+        Request._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        if not self:
+            raise UserError(self.env._('Select at least one stock balance.'))
+
+        # Re-read the current report under the caller's permissions. A crafted
+        # active_ids, stale selection or warehouse reassignment must not expose
+        # another branch's quantities or silently create a partial request.
+        rows = self.search([('id', 'in', self.ids)])
+        if set(rows.ids) != set(self.ids):
+            raise AccessError(self.env._('Some selected stock balances are no longer available. Refresh the report and select them again.'))
+        rows.check_access('read')
+        if len(rows.warehouse_id) != 1 or len(rows.company_id) != 1:
+            raise UserError(self.env._('Select products from one warehouse only.'))
+        company, warehouse = rows.company_id, rows.warehouse_id
+        if company != self.env.company:
+            raise UserError(self.env._('Switch to the request company before performing this operation.'))
+        main = company.sudo().ff_transfer_request_main_warehouse_id
+        if not main:
+            raise UserError(self.env._('Configure the main source warehouse for this company before creating requests.'))
+        if warehouse == main or not warehouse.active:
+            raise UserError(self.env._('Select an active branch warehouse different from the main warehouse.'))
+        if warehouse not in Request._allowed_branch_warehouses(company):
+            raise AccessError(self.env._('You can only request stock for your assigned warehouse.'))
+
+        lines = []
+        seen = set()
+        for row in rows:
+            product = row.product_id
+            product.check_access('read')
+            if not product.active:
+                raise UserError(self.env._('Archived products cannot be requested.'))
+            if not product.is_storable:
+                raise UserError(self.env._('Only storable products can be transferred.'))
+            if product.id in seen:
+                continue
+            seen.add(product.id)
+            uom = product.uom_id
+            # A negative available balance suggests the shortage, otherwise
+            # suggest one stock unit. Incoming quantities are shown separately
+            # in the report; users may adjust this suggestion before submission.
+            qty = uom.round(-row.available_qty, rounding_method='UP') if uom.compare(row.available_qty, 0) < 0 else 1.0
+            if product.tracking == 'serial':
+                qty = ceil(qty)
+            lines.append(Command.create({'product_id': product.id, 'uom_id': uom.id, 'requested_qty': qty}))
+
+        # Never elevate permissions or inherit arbitrary default_* values
+        # from an RPC caller. Standard create validates the warehouse, role,
+        # company and draft-only fields again.
+        context = {k: v for k, v in self.env.context.items()
+                   if not k.startswith(('default_', 'search_default_')) and k not in ('active_id', 'active_ids', 'active_model')}
+        request = Request.with_context(context).create({
+            'company_id': company.id,
+            'user_id': self.env.uid,
+            'destination_warehouse_id': warehouse.id,
+            'line_ids': lines,
+        })
+        request._check_lines()
+        action = request._open_transfer_form()
+        action['views'] = [(self.env.ref('ff_stock_transfer_request.view_transfer_request_form').id, 'form')]
+        return action
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)

@@ -102,3 +102,7 @@ SQL report source fields are flushed before reading; cached report values are in
 
 ### Warehouse reassignment security (20.0.1.0.39)
 Invalidate both Odoo 20's per-record access decisions and evaluated access-domain cache when a user's default warehouse or company main warehouse changes. Tests verify that old warehouse rows and exports are denied immediately, the newly assigned warehouse is available, and removing the assignment denies all balance rows. Main warehouse changes also resynchronize workflow activities.
+
+
+### Request directly from stock balances (20.0.1.0.41)
+Select products in Stock Balances and choose **Create Stock Transfer Request** from the standard list Action menu. A single regular editable draft is created for the selected branch, using its company main warehouse. Negative available quantities suggest the shortage (rounded in the stock UoM; serial-tracked quantities round up to whole units), otherwise one stock unit is suggested. Incoming quantities remain separate; adjust the proposed quantities before submission. This action creates a saved draft, never submits, reserves or moves stock. Only one active branch in the current company can be selected. Archived items, foreign or stale selections, main warehouse rows, and unauthorized callers are rejected. Managers may request for a permitted branch, after switching to its company. Normal create and workflow permissions are unchanged.

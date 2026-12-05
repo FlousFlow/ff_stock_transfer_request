@@ -43,6 +43,16 @@
         <field name="view_id" ref="view_stock_balance_report_list"/>
         <field name="search_view_id" ref="view_stock_balance_report_search"/>
     </record>
+    <record id="action_create_request_from_stock_balances" model="ir.actions.server">
+        <field name="name">Create Stock Transfer Request</field>
+        <field name="model_id" ref="model_ff_stock_balance_report"/>
+        <field name="binding_model_id" ref="model_ff_stock_balance_report"/>
+        <field name="binding_view_types">list</field>
+        <field name="binding_type">action</field>
+        <field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = (records or model).action_create_transfer_request()</field>
+    </record>
     <menuitem id="menu_stock_balance_report" name="Stock Balances" parent="menu_transfer_request_root"
               action="action_stock_balance_report" sequence="60" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_manager"/>
 </odoo>

@@ -604,6 +604,89 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaises(AccessError):
             source_row.with_user(employee).read(['on_hand_qty'])
 
+    def test_create_request_from_selected_stock_balances(self):
+        company = self.env.company
+        main = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = main
+        branch = self.env['stock.warehouse'].create({
+            'name': 'Selected Balance Branch', 'code': 'SBB', 'company_id': company.id,
+        })
+        other = self.env['stock.warehouse'].create({
+            'name': 'Other Balance Branch', 'code': 'OBB', 'company_id': company.id,
+        })
+        def make_user(login, role, warehouse):
+            user = self.env['res.users'].create({
+                'name': login, 'login': login, 'company_id': company.id,
+                'company_ids': [Command.set([company.id])],
+                'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                    self.env.ref('ff_stock_transfer_request.group_transfer_request_' + role).id])],
+            })
+            if warehouse:
+                user.with_company(company).property_warehouse_id = warehouse
+            return user
+        employee = make_user('selection-employee', 'user', branch)
+        officer = make_user('selection-officer', 'user', main)
+        manager = make_user('selection-manager', 'manager', False)
+        negative, positive, archived = self.env['product.product'].create([
+            {'name': 'Selection Shortage', 'is_storable': True},
+            {'name': 'Selection Positive', 'is_storable': True},
+            {'name': 'Selection Archived', 'is_storable': True},
+        ])
+        Quant = self.env['stock.quant']
+        Quant._update_available_quantity(negative, branch.lot_stock_id, -6)
+        Quant._update_available_quantity(positive, branch.lot_stock_id, 10)
+        Quant._update_available_quantity(archived, branch.lot_stock_id, 2)
+        Quant._update_available_quantity(negative, main.lot_stock_id, 20)
+        Quant._update_available_quantity(negative, other.lot_stock_id, 1)
+        Report = self.env['ff.stock.balance.report']
+        Request = self.env['ff.stock.transfer.request']
+        rows = Report.with_user(employee).search([('product_id', 'in', [negative.id, positive.id])])
+        self.assertEqual(len(rows), 2)
+        action = self.env.ref('ff_stock_transfer_request.action_create_request_from_stock_balances')
+        bindings = self.env['ir.actions.actions'].with_user(employee).get_bindings(Report._name)
+        self.assertIn(action.id, [a['id'] for a in bindings.get('action', [])])
+        before = Request.search_count([])
+        result = action.with_user(employee).with_context(
+            active_model=Report._name, active_ids=rows.ids, active_id=rows.ids[0],
+            default_state='completed', default_destination_warehouse_id=other.id,
+        ).run()
+        self.assertEqual(result['res_model'], Request._name)
+        self.assertEqual(result['view_mode'], 'form')
+        draft = Request.with_user(employee).browse(result['res_id'])
+        self.assertEqual(Request.search_count([]), before + 1)
+        self.assertEqual(draft.state, 'draft')
+        self.assertTrue(draft.can_edit)
+        self.assertEqual(draft.user_id, employee)
+        self.assertEqual(draft.source_warehouse_id, main)
+        self.assertEqual(draft.destination_warehouse_id, branch)
+        self.assertEqual({line.product_id.id: line.requested_qty for line in draft.line_ids}, {negative.id: 6, positive.id: 1})
+        self.assertTrue(all(line.uom_id == line.product_id.uom_id for line in draft.line_ids))
+        self.assertFalse(draft.sudo().picking_ids)
+        draft.line_ids.filtered(lambda line: line.product_id == negative).requested_qty = 8
+        self.assertEqual(draft.state, 'draft')
+        self.assertEqual(Report.with_user(employee).search([('product_id', '=', negative.id)]).on_hand_qty, -6)
+
+        foreign_row = Report.search([('warehouse_id', '=', other.id), ('product_id', '=', negative.id)])
+        main_row = Report.search([('warehouse_id', '=', main.id), ('product_id', '=', negative.id)])
+        with self.assertRaises(AccessError):
+            action.with_user(employee).with_context(active_model=Report._name, active_ids=rows.ids + foreign_row.ids).run()
+        with self.assertRaisesRegex(UserError, 'one warehouse'):
+            (rows.sudo() | foreign_row).with_user(manager).action_create_transfer_request()
+        with self.assertRaisesRegex(UserError, 'different from the main warehouse'):
+            main_row.with_user(officer).action_create_transfer_request()
+        with self.assertRaisesRegex(UserError, 'Select at least one'):
+            Report.with_user(employee).action_create_transfer_request()
+        archived_row = Report.with_user(employee).search([('product_id', '=', archived.id)])
+        archived.active = False
+        with self.assertRaisesRegex(UserError, 'Archived products'):
+            archived_row.action_create_transfer_request()
+        self.assertEqual(Request.search_count([]), before + 1)
+        manager_result = rows.with_user(manager).action_create_transfer_request()
+        manager_draft = Request.with_user(manager).browse(manager_result['res_id'])
+        self.assertEqual(manager_draft.destination_warehouse_id, branch)
+        self.assertEqual(manager_draft.user_id, manager)
+        self.assertEqual(manager_draft.state, 'draft')
+
     def test_manual_interwarehouse_transfer_guard_preserves_native_routes(self):
         company = self.env.company
         source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)

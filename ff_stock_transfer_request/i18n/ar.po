@@ -253,6 +253,7 @@ msgstr "عجز معتمد"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
 msgid "Archived products cannot be requested."
 msgstr "لا يمكن طلب المنتجات المؤرشفة."
 
@@ -598,6 +599,7 @@ msgstr "إعداد المخزن الافتراضي"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
 msgid "Configure the main source warehouse for this company before creating requests."
 msgstr "اضبط مخزن المصدر الرئيسي لهذه الشركة قبل إنشاء الطلبات."
 
@@ -1392,6 +1394,7 @@ msgstr "يمكن تعديل كميات الشحن فقط أثناء التجهي
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
 msgid "Only storable products can be transferred."
 msgstr "يمكن تحويل المنتجات القابلة للتخزين فقط."
 
@@ -2327,6 +2330,7 @@ msgstr "حدد إجراء تسوية صالحًا."
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
 msgid "Select an active branch warehouse different from the main warehouse."
 msgstr "حدد مخزن فرع نشطًا مختلفًا عن المخزن الرئيسي."
 
@@ -2797,6 +2801,7 @@ msgstr "مقدم الطلب"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
 msgid "Switch to the request company before performing this operation."
 msgstr "انتقل إلى شركة الطلب قبل تنفيذ العملية."
 
@@ -3246,6 +3251,7 @@ msgstr "ليس لديك صلاحية تنفيذ هذا الإجراء على ا�
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
 msgid "You can only request stock for your assigned warehouse."
 msgstr "يمكنك طلب البضاعة للمخزن المعين لك فقط."
 
@@ -3352,3 +3358,26 @@ msgstr "قيد النقل"
 #: model:ir.model,name:ff_stock_transfer_request.model_stock_quant
 msgid "Quant"
 msgstr "رصيد المخزون التفصيلي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.actions.server,name:ff_stock_transfer_request.action_create_request_from_stock_balances
+msgid "Create Stock Transfer Request"
+msgstr "إنشاء طلب تحويل مخزني"
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
+msgid "Select at least one stock balance."
+msgstr "حدد رصيد مخزون واحدًا على الأقل."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
+msgid "Some selected stock balances are no longer available. Refresh the report and select them again."
+msgstr "بعض أرصدة المخزون المحددة لم تعد متاحة. حدّث التقرير وحددها مجددًا."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
+msgid "Select products from one warehouse only."
+msgstr "حدد منتجات من مخزن واحد فقط."
