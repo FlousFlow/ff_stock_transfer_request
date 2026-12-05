@@ -1,58 +1,50 @@
-<meta charset="UTF-8"/>
-<div style="font-family:Arial,Helvetica,sans-serif; color:#243447; max-width:1100px; margin:0 auto; line-height:1.6;">
-  <img src="banner.jpg" alt="FF Stock Transfer Request" style="width:100%; display:block; border-radius:12px; margin-bottom:28px;"/>
-
-  <section style="text-align:center; padding:0 20px 18px;">
-    <h1 style="color:#173b67; margin-bottom:8px;">FF Stock Transfer Request</h1>
-    <p style="font-size:18px; margin-top:0;">Controlled inter-warehouse replenishment requests for Odoo 20 Community</p>
-    <p dir="rtl" style="font-size:17px;">&#1583;&#1608;&#1585;&#1577; &#1608;&#1575;&#1590;&#1581;&#1577; &#1604;&#1591;&#1604;&#1576; &#1575;&#1604;&#1606;&#1602;&#1604; &#1605;&#1606; &#1575;&#1604;&#1601;&#1585;&#1593;&#1548; &#1575;&#1604;&#1578;&#1580;&#1607;&#1610;&#1586; &#1605;&#1606; &#1575;&#1604;&#1605;&#1582;&#1586;&#1606; &#1575;&#1604;&#1585;&#1574;&#1610;&#1587;&#1610;&#1548; &#1579;&#1605; &#1575;&#1604;&#1588;&#1581;&#1606; &#1608;&#1575;&#1604;&#1575;&#1587;&#1578;&#1604;&#1575;&#1605; &#1575;&#1604;&#1601;&#1593;&#1604;&#1610;.</p>
-  </section>
-
-  <div style="display:flex; flex-wrap:wrap; gap:16px; margin:18px 0;">
-    <div style="flex:1; min-width:240px; background:#eef8f5; padding:18px; border-radius:10px;">
-      <h3 style="margin-top:0; color:#16806b;">Request</h3>
-      <p>Create a request with products, quantities, source warehouse, and destination warehouse.</p>
-    </div>
-    <div style="flex:1; min-width:240px; background:#eef5fb; padding:18px; border-radius:10px;">
-      <h3 style="margin-top:0; color:#1769aa;">Ship</h3>
-      <p>Warehouse officers prepare a native Odoo shipment and record the actual shipped quantity.</p>
-    </div>
-    <div style="flex:1; min-width:240px; background:#f0faf0; padding:18px; border-radius:10px;">
-      <h3 style="margin-top:0; color:#3c8d40;">Receive</h3>
-      <p>Receiving users confirm the real received quantity and keep the request traceable.</p>
+<section class="oe_container">
+  <div class="oe_row oe_spaced">
+    <h2 class="oe_slogan">Stock Transfer Requests</h2>
+    <h3 class="oe_slogan">Controlled warehouse replenishment for Odoo 20 Community</h3>
+    <p class="text-center">Flous Flow | English and Arabic application interface</p>
+    <img src="banner.jpg" alt="Stock Transfer Requests cover" class="img-fluid rounded mx-auto d-block"/>
+    <p class="lead mt-3">Request products at a branch, prepare and ship them from the main warehouse, and confirm actual receipt at the destination using native stock operations.</p>
+  </div>
+</section>
+<section class="oe_container">
+  <div class="oe_row oe_spaced">
+    <h2 class="oe_slogan">Three workflow steps</h2>
+    <div class="row">
+      <div class="col-md-4 p-3"><h4>1. Request</h4><p>The branch user adds products and quantities and submits the request. The assigned default warehouse determines the destination.</p></div>
+      <div class="col-md-4 p-3"><h4>2. Ship</h4><p>Main warehouse users review available stock, enter actual quantities and confirm the shipment. Partial shipments are supported.</p></div>
+      <div class="col-md-4 p-3"><h4>3. Receive</h4><p>Any authorized destination warehouse user confirms actual delivered quantities. Differences require a reason; managers review returns or losses.</p></div>
     </div>
   </div>
-
-  <h2 style="color:#173b67; border-bottom:2px solid #dce8f2; padding-bottom:8px;">Key capabilities</h2>
-  <ul>
-    <li>Native Odoo pickings, moves, reservations, transit locations, returns, and traceability.</li>
-    <li>Actual shipped/received quantities and net receipt after returns.</li>
-    <li>Stock Operations smart tab showing all linked shipment, receipt, and return pickings.</li>
-    <li>Manual and scheduled reorder creation with draft-only safety.</li>
-    <li>Dedicated module roles separated from standard Inventory permissions.</li>
-    <li>Company and warehouse authorization enforced server-side.</li>
-    <li>Arabic translations included for workflow, menus, statuses, fields, and security roles.</li>
-  </ul>
-
-  <h2 style="color:#173b67; border-bottom:2px solid #dce8f2; padding-bottom:8px;">Installation</h2>
-  <ol>
-    <li>Install Odoo 20 Community with <code>stock</code>, <code>point_of_sale</code>, <code>pos_stock</code>, and <code>mail</code>.</li>
-    <li>Install <strong>Stock Transfer Requests</strong> from Apps.</li>
-    <li>Configure the main source warehouse in Inventory settings.</li>
-    <li>Assign requesters and receivers on each POS, officers on the source warehouse, and the appropriate transfer-request role.</li>
-  </ol>
-
-  <h2 style="color:#173b67; border-bottom:2px solid #dce8f2; padding-bottom:8px;">Security model</h2>
-  <p>Transfer-request roles are independent from Odoo's standard Inventory roles. The workflow exposes only the controlled request operations needed by each role; it does not grant unrestricted access to Inventory menus or arbitrary stock operations.</p>
-
-  <div dir="rtl" style="background:#f7f9fb; padding:18px; border-radius:10px; margin-top:24px;">
-    <h2 style="color:#173b67; margin-top:0;">&#1605;&#1604;&#1575;&#1581;&#1592;&#1575;&#1578; &#1605;&#1607;&#1605;&#1577;</h2>
+</section>
+<section class="oe_container">
+  <div class="oe_row oe_spaced">
+    <h2 class="oe_slogan">Features</h2>
     <ul>
-      <li>&#1573;&#1593;&#1575;&#1583;&#1577; &#1575;&#1604;&#1591;&#1604;&#1576; &#1578;&#1606;&#1588;&#1574; &#1591;&#1604;&#1576;&#1611;&#1575; &#1605;&#1587;&#1608;&#1583;&#1577; &#1604;&#1604;&#1605;&#1585;&#1575;&#1580;&#1593;&#1577; &#1608;&#1604;&#1575; &#1578;&#1588;&#1581;&#1606; &#1575;&#1604;&#1605;&#1582;&#1586;&#1608;&#1606; &#1578;&#1604;&#1602;&#1575;&#1574;&#1610;&#1611;&#1575;.</li>
-      <li>&#1575;&#1604;&#1571;&#1589;&#1606;&#1575;&#1601; &#1575;&#1604;&#1578;&#1610; &#1578;&#1581;&#1578;&#1575;&#1580; &#1571;&#1585;&#1602;&#1575;&#1605; &#1578;&#1588;&#1594;&#1610;&#1604;&#1575;&#1578; &#1571;&#1608; &#1571;&#1585;&#1602;&#1575;&#1605;&#1611;&#1575; &#1578;&#1587;&#1604;&#1587;&#1604;&#1610;&#1577; &#1578;&#1615;&#1587;&#1578;&#1603;&#1605;&#1604; &#1605;&#1606; &#1588;&#1575;&#1588;&#1577; &#1575;&#1604;&#1578;&#1581;&#1608;&#1610;&#1604; &#1575;&#1604;&#1602;&#1610;&#1575;&#1587;&#1610;&#1577; &#1601;&#1610; &#1571;&#1608;&#1583;&#1608;.</li>
-      <li>&#1610;&#1580;&#1576; &#1575;&#1582;&#1578;&#1576;&#1575;&#1585; &#1575;&#1604;&#1605;&#1587;&#1578;&#1608;&#1583;&#1593;&#1575;&#1578; &#1608;&#1575;&#1604;&#1589;&#1604;&#1575;&#1581;&#1610;&#1575;&#1578; &#1593;&#1604;&#1609; &#1602;&#1575;&#1593;&#1583;&#1577; &#1578;&#1580;&#1585;&#1610;&#1576;&#1610;&#1577; &#1602;&#1576;&#1604; &#1575;&#1604;&#1578;&#1588;&#1594;&#1610;&#1604; &#1575;&#1604;&#1601;&#1593;&#1604;&#1610;.</li>
+      <li>Two roles: User and Manager. Operational responsibility follows the standard per-company Default Warehouse.</li>
+      <li>Private drafts, shared submitted requests, company and warehouse access controls.</li>
+      <li>Native stock pickings, reservations, isolated transit locations, lots, serial numbers and return traceability.</li>
+      <li>Actual quantities, partial shipments and receipts, remaining-quantity requests and draft reorders.</li>
+      <li>Manager-approved discrepancy settlements; separation of shipment and receipt confirmation.</li>
+      <li>Managed Odoo activities, pending-work filters, workflow notifications and chatter history.</li>
+      <li>Manager-only performance analysis in standard Pivot, Graph and List views, plus printable transfer statements.</li>
+      <li>Arabic application translations and standard Odoo interfaces.</li>
     </ul>
+    <p>The read-only performance report calculates shipment fulfillment from individual product ratios, avoiding addition of unrelated units.</p>
   </div>
-
-  <p style="text-align:center; color:#657786; margin-top:30px;">Odoo 20 Community · LGPL-3 · Flous Flow · <a href="https://flousflow.com">flousflow.com</a></p>
-</div>
+</section>
+<section class="oe_container">
+  <div class="oe_row oe_spaced">
+    <h2 class="oe_slogan">Installation and configuration</h2>
+    <ol>
+      <li>Copy the module folder to an Odoo 20 addons path, update the Apps list, and install the module. Dependencies: stock, sale_stock, point_of_sale, pos_stock and mail.</li>
+      <li>Configure the main source warehouse in Inventory settings. Optionally configure a transit location.</li>
+      <li>Set each employee's standard Default Warehouse and the User or Manager application role.</li>
+      <li>Activate Arabic in Odoo if required. No external service or activation key is required.</li>
+      <li>Validate the full workflow and configuration on a staging database before production deployment.</li>
+    </ol>
+    <p>Point of Sale dependencies remain for historical compatibility; staff assignment does not require POS configurations. Existing standard Inventory permissions are not replaced by the application.</p>
+    <p>Notifications follow Odoo notification preferences. Automatic reorder creates a draft for review, not an automatic shipment.</p>
+    <p class="text-muted">Odoo 20 Community | LGPL-3 | Flous Flow</p>
+  </div>
+</section>

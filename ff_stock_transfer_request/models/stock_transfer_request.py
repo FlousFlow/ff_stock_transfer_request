@@ -783,27 +783,26 @@ class StockTransferRequest(models.Model):
         recipients = self._eligible_transfer_users(users).filtered(lambda user: user.id != self.env.uid)
         for user in recipients:
             record = self.sudo().with_context(lang=user.lang or self.env.lang)
-            tr = record.env._
             if event == 'declined':
-                subject = tr('Stock transfer request declined')
-                body = tr('Request %s was declined. Reason: %s', record.name, reason or '')
+                subject = record.env._('Stock transfer request declined')
+                body = record.env._('Request %s was declined. Reason: %s', record.name, reason or '')
             elif event == 'shipped':
-                subject = tr('Stock transfer shipped')
-                body = (tr('Request %s was shipped. Some requested quantities were not shipped; check the request details.', record.name)
-                        if record.has_unshipped_qty else tr('Request %s was shipped in full. Awaiting branch receipt.', record.name))
+                subject = record.env._('Stock transfer shipped')
+                body = (record.env._('Request %s was shipped. Some requested quantities were not shipped; check the request details.', record.name)
+                        if record.has_unshipped_qty else record.env._('Request %s was shipped in full. Awaiting branch receipt.', record.name))
             elif event == 'discrepancy':
-                subject = tr('Stock transfer receipt discrepancy')
-                body = tr('Request %s has a receipt discrepancy. Reason: %s', record.name, reason or '')
+                subject = record.env._('Stock transfer receipt discrepancy')
+                body = record.env._('Request %s has a receipt discrepancy. Reason: %s', record.name, reason or '')
             elif event == 'completed':
-                subject = tr('Stock transfer completed')
-                body = (tr('Request %s is closed. Some originally requested quantities were not shipped.', record.name)
-                        if record.has_unshipped_qty else tr('Request %s has been received and closed.', record.name))
+                subject = record.env._('Stock transfer completed')
+                body = (record.env._('Request %s is closed. Some originally requested quantities were not shipped.', record.name)
+                        if record.has_unshipped_qty else record.env._('Request %s has been received and closed.', record.name))
             elif event == 'settled':
-                subject = tr('Stock transfer discrepancy settled')
-                body = tr('A settlement was recorded for request %s. Review the remaining balance and status.', record.name)
+                subject = record.env._('Stock transfer discrepancy settled')
+                body = record.env._('A settlement was recorded for request %s. Review the remaining balance and status.', record.name)
             elif event == 'cancelled':
-                subject = tr('Stock transfer cancelled')
-                body = tr('Request %s was cancelled.', record.name)
+                subject = record.env._('Stock transfer cancelled')
+                body = record.env._('Request %s was cancelled.', record.name)
             else:
                 raise ValueError('Unknown transfer notification event')
             record.message_notify(subject=subject, body=body, partner_ids=user.partner_id.ids)
@@ -814,27 +813,26 @@ class StockTransferRequest(models.Model):
     def _workflow_activity_summary(self, kind, user, fallback=False):
         self.ensure_one()
         record = self.with_context(lang=user.lang or self.env.lang)
-        tr = record.env._
         branch = record.destination_warehouse_id.display_name
         if kind == 'ship':
             if fallback:
-                return tr('No warehouse shipper assigned: assign staff or prepare %s (%s)', record.name, branch)
-            return tr('Prepare shipment %s (%s)', record.name, branch)
+                return record.env._('No warehouse shipper assigned: assign staff or prepare %s (%s)', record.name, branch)
+            return record.env._('Prepare shipment %s (%s)', record.name, branch)
         if kind == 'receive':
             if fallback:
-                return tr('No branch receiver assigned: assign staff or receive %s (%s)', record.name, branch)
+                return record.env._('No branch receiver assigned: assign staff or receive %s (%s)', record.name, branch)
             if record.state == 'receipt_discrepancy':
-                return tr('Confirm remaining receipt %s (%s)', record.name, branch)
+                return record.env._('Confirm remaining receipt %s (%s)', record.name, branch)
             if record.has_unshipped_qty:
-                return tr('Receive partial shipment %s (%s)', record.name, branch)
-            return tr('Receive shipment %s (%s)', record.name, branch)
+                return record.env._('Receive partial shipment %s (%s)', record.name, branch)
+            return record.env._('Receive shipment %s (%s)', record.name, branch)
         if kind == 'discrepancy':
-            return tr('Review receipt difference %s (%s)', record.name, branch)
+            return record.env._('Review receipt difference %s (%s)', record.name, branch)
         if kind == 'staffing':
-            return tr('Assign eligible warehouse staff for %s (%s)', record.name, branch)
+            return record.env._('Assign eligible warehouse staff for %s (%s)', record.name, branch)
         if kind == 'overdue':
-            return tr('Review overdue request %s (%s)', record.name, branch)
-        return tr('Review draft reorder %s (%s)', record.name, branch)
+            return record.env._('Review overdue request %s (%s)', record.name, branch)
+        return record.env._('Review draft reorder %s (%s)', record.name, branch)
 
     def _sync_transfer_activities(self):
         """Reconcile dedicated activities, without touching manual activities."""

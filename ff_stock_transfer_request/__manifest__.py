@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.33',
+    'version': '20.0.1.0.34',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """
@@ -10,8 +10,8 @@ Controlled inter-warehouse replenishment workflow for Odoo 20 Community.
 
 Create requests, prepare native shipments, confirm actual receipts, trace
 returns, calculate net quantities, and create safe draft reorders without
-granting unrestricted Inventory access. Arabic translations and dedicated
-warehouse roles are included.
+granting unrestricted Inventory access. Arabic translations, warehouse-based User and Manager roles, managed activities,
+and manager-only performance reporting are included.
     """,
     'author': 'Flous Flow',
     'website': 'https://flousflow.com',

@@ -60,6 +60,24 @@ jobs:
       - name: Install addon and execute its tests on a fresh database
         run: |
           python odoo-core/odoo-bin -d ff_transfer_ci --db_host=127.0.0.1 --db_port=5432 --db_user=odoo --db_password=odoo_test --addons-path="$GITHUB_WORKSPACE/odoo-core/odoo/addons,$GITHUB_WORKSPACE/odoo-core/addons,$GITHUB_WORKSPACE" -i ff_stock_transfer_request --test-enable --test-tags /ff_stock_transfer_request --stop-after-init --without-demo=all --http-port=8070 --logfile="$RUNNER_TEMP/odoo-test.log" || { cat "$RUNNER_TEMP/odoo-test.log"; exit 1; }
+      - name: Export canonical Odoo translation terms
+        run: |
+          cat > "$RUNNER_TEMP/translation.conf" <<EOF
+          [options]
+          db_host = 127.0.0.1
+          db_port = 5432
+          db_user = odoo
+          db_password = odoo_test
+          addons_path = $GITHUB_WORKSPACE/odoo-core/odoo/addons,$GITHUB_WORKSPACE/odoo-core/addons,$GITHUB_WORKSPACE
+          EOF
+          python odoo-core/odoo-bin i18n export ff_stock_transfer_request -c "$RUNNER_TEMP/translation.conf" -d ff_transfer_ci -o "$RUNNER_TEMP/ff_stock_transfer_request.pot"
+          python scripts/audit_translations.py "$RUNNER_TEMP/ff_stock_transfer_request.pot" ff_stock_transfer_request/i18n/ar.po
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: canonical-translation-template
+          path: ${{ runner.temp }}/ff_stock_transfer_request.pot
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
