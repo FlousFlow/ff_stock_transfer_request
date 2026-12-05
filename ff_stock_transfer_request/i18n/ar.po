@@ -11,6 +11,56 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #. module: ff_stock_transfer_request
+#: model:ir.module.module,description:base.module_ff_stock_transfer_request
+msgid "\nStock Transfer Requests\n=======================\nControlled inter-warehouse replenishment workflow for Odoo 20 Community.\n\nCreate requests, prepare native shipments, confirm actual receipts, trace\nreturns, calculate net quantities, and create safe draft reorders without\ngranting unrestricted Inventory access. Arabic translations, warehouse-based User and Manager roles, managed activities,\nand manager-only performance reporting are included.\n"
+msgstr "\nطلبات التحويل المخزني\n====================\nدورة عمل خاضعة للرقابة لتزويد المخازن في أودو 20 كومينتي.\n\nإنشاء الطلبات وتجهيز الشحنات القياسية وتأكيد الاستلام الفعلي وتتبع المرتجعات وحساب صافي الكميات وإعادة الطلب كمسودة دون منح صلاحيات مخزون غير مقيدة. يتضمن الموديول ترجمة عربية وصلاحيتي المستخدم والمدير حسب المخزن وأنشطة آلية وتقارير أداء للمدير فقط.\n"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<br/><strong>Branch Warehouse:</strong>"
+msgstr "<br/><strong>مخزن الفرع:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<br/><strong>Receipt Date:</strong>"
+msgstr "<br/><strong>تاريخ الاستلام:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<br/><strong>Requesting User:</strong>"
+msgstr "<br/><strong>مقدم الطلب:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<br/><strong>Shipment Date:</strong>"
+msgstr "<br/><strong>تاريخ الشحن:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<strong>Discrepancy Reason:</strong>"
+msgstr "<strong>سبب فرق الاستلام:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<strong>Received By:</strong>"
+msgstr "<strong>مسؤول الاستلام:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<strong>Shipped By:</strong>"
+msgstr "<strong>مسؤول الشحن:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<strong>Source Warehouse:</strong>"
+msgstr "<strong>المخزن المصدر:</strong>"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "<strong>Status:</strong>"
+msgstr "<strong>الحالة:</strong>"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "A branch point of sale is required for transfer requests."
@@ -19,6 +69,7 @@ msgstr "يجب تحديد نقطة بيع للفرع في طلب التحويل.
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.constraint,message:ff_stock_transfer_request.constraint_ff_stock_transfer_request_line_unique_request_product
 msgid "A product can only appear once on a transfer request."
 msgstr "لا يمكن إضافة المنتج أكثر من مرة في طلب التحويل نفسه."
 
@@ -63,6 +114,46 @@ msgstr "لا يمكن إلغاء طلب يحتوي على عمليات مخزو�
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "A settlement was recorded for request %s. Review the remaining balance and status."
 msgstr "تم تسجيل تسوية للطلب %s. راجع الرصيد المتبقي والحالة."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_res_groups
+msgid "Access Groups"
+msgstr "مجموعات الصلاحيات"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_needaction
+msgid "Action Needed"
+msgstr "إجراء مطلوب"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_ids
+msgid "Activities"
+msgstr "الأنشطة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_mail_activity
+msgid "Activity"
+msgstr "النشاط"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_exception_decoration
+msgid "Activity Exception Decoration"
+msgstr "تمييز استثناء النشاط"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_plans_ids
+msgid "Activity Plans"
+msgstr "خطط الأنشطة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_state
+msgid "Activity State"
+msgstr "حالة النشاط"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_type_icon
+msgid "Activity Type Icon"
+msgstr "أيقونة نوع النشاط"
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
@@ -126,12 +217,23 @@ msgid "All Requests"
 msgstr "جميع الطلبات"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__allowed_uom_ids
+msgid "Allowed Uom"
+msgstr "وحدات القياس المسموح بها"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__allowed_warehouse_ids
+msgid "Allowed Warehouse"
+msgstr "المخازن المسموح بها"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Another employee is preparing this request."
 msgstr "موظف آخر يقوم بتجهيز هذا الطلب."
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__loss_move_ids
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Approved Inventory Losses"
 msgstr "عجز المخزون المعتمد"
@@ -182,6 +284,11 @@ msgstr "عين موظف مخزن مؤهلًا للطلب %s (%s)"
 #: model:mail.activity.type,name:ff_stock_transfer_request.activity_transfer_staffing
 msgid "Assign Transfer Staff"
 msgstr "تعيين موظفي التحويل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_attachment_count
+msgid "Attachment Count"
+msgstr "عدد المرفقات"
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -294,6 +401,7 @@ msgid "Branch"
 msgstr "الفرع"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__destination_warehouse_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -306,9 +414,60 @@ msgid "Branch Warehouse:"
 msgstr "مخزن الفرع:"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_cancel
+msgid "Can Cancel"
+msgstr "يمكن الإلغاء"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_edit
+msgid "Can Edit"
+msgstr "يمكن التعديل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_receive
+msgid "Can Receive"
+msgstr "يمكن الاستلام"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_release_preparation
+msgid "Can Release Preparation"
+msgstr "يمكن تحرير التجهيز"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_reorder
+msgid "Can Reorder"
+msgstr "يمكن إعادة الطلب"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_request_remaining
+msgid "Can Request Remaining"
+msgstr "يمكن طلب المتبقي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_settle
+msgid "Can Settle"
+msgstr "يمكن التسوية"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_ship
+msgid "Can Ship"
+msgstr "يمكن الشحن"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_stop_reorder
+msgid "Can Stop Reorder"
+msgstr "يمكن إيقاف إعادة الطلب"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_submit
+msgid "Can Submit"
+msgstr "يمكن تقديم الطلب"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_decline_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
@@ -360,7 +519,10 @@ msgid "Closed - some quantities not shipped"
 msgstr "مغلق - بعض الكميات لم تشحن"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_res_company
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__company_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__company_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__company_id
 msgid "Company"
 msgstr "الشركة"
 
@@ -384,6 +546,11 @@ msgstr "مكتمل"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
 msgid "Completed Requests"
 msgstr "الطلبات المكتملة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_res_config_settings
+msgid "Config Settings"
+msgstr "إعدادات التهيئة"
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -471,6 +638,7 @@ msgstr "تأكيد الشحن"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_receive_wizard
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -518,6 +686,7 @@ msgstr "طلبات تزويد الفروع باستخدام العمليات ا�
 
 #. module: ff_stock_transfer_request
 #: model:ir.module.category,description:ff_stock_transfer_request.module_category_ff_stock_transfer_request
+#: model:res.groups.privilege,description:ff_stock_transfer_request.res_groups_privilege_ff_stock_transfer_request
 msgid "Controlled warehouse transfer request workflow"
 msgstr "دورة طلبات التحويل المخزني الخاضعة للرقابة"
 
@@ -533,9 +702,32 @@ msgid "Create a new transfer request for exchanges."
 msgstr "أنشئ طلب تحويل جديدًا للاستبدال."
 
 #. module: ff_stock_transfer_request
+#: model:ir.actions.server,name:ff_stock_transfer_request.ir_cron_create_automatic_stock_transfer_reorders_ir_actions_server
 #: model:ir.cron,name:ff_stock_transfer_request.ir_cron_create_automatic_stock_transfer_reorders
 msgid "Create Automatic Stock Transfer Reorders"
 msgstr "إنشاء طلبات إعادة التوريد المخزني تلقائيًا"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__create_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__create_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__create_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__create_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__create_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__create_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__create_uid
+msgid "Created by"
+msgstr "أنشئ بواسطة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__create_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__create_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__create_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__create_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__create_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__create_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
 
 #. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__decline_reason
@@ -543,9 +735,15 @@ msgid "Decline Reason"
 msgstr "سبب الرفض"
 
 #. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_decline_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Decline Request"
 msgstr "رفض الطلب"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_decline_wizard
+msgid "Decline Stock Transfer Request"
+msgstr "رفض طلب التحويل المخزني"
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_decline_wizard_form
@@ -562,6 +760,7 @@ msgstr "مرفوض"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_res_config_settings__ff_main_warehouse_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -570,6 +769,16 @@ msgstr "مرفوض"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
 msgid "Default source warehouse for stock transfer requests in this company."
 msgstr "مخزن المصدر الافتراضي لطلبات تحويل المخزون في هذه الشركة."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request_line__stock_uom_id
+msgid "Default unit of measure used for all stock operations."
+msgstr "وحدة القياس الافتراضية المستخدمة لجميع العمليات المخزنية."
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Default warehouse that prepares branch transfer requests."
+msgstr "المخزن الافتراضي الذي يتولى تجهيز طلبات التحويل للفروع."
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -604,6 +813,27 @@ msgstr "مرتجع تسوية الفرق"
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Discrepancy: %s"
 msgstr "الفرق: %s"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_mail_activity__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_pos_config__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_groups__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_users__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_move__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_picking__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_warehouse__display_name
+msgid "Display Name"
+msgstr "الاسم المعروض"
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -681,6 +911,16 @@ msgid "Fill Available Quantities"
 msgstr "تعبئة الكميات المتاحة"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_follower_ids
+msgid "Followers"
+msgstr "المتابعون"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_partner_ids
+msgid "Followers (Partners)"
+msgstr "المتابعون (جهات الاتصال)"
+
+#. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__fulfilled_line_count
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
@@ -688,9 +928,15 @@ msgid "Fully Shipped Product Lines"
 msgstr "بنود مشحونة بالكامل"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__has_difference
+msgid "Has Difference"
+msgstr "يوجد فرق"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__has_discrepancy
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__has_discrepancy
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -701,9 +947,62 @@ msgid "Has Discrepancy"
 msgstr "يوجد اختلاف"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__has_message
+msgid "Has Message"
+msgstr "توجد رسالة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__has_tracking
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__has_tracking
+msgid "Has Tracking"
+msgstr "يتضمن تتبعًا"
+
+#. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__has_unshipped_qty
 msgid "Has Unshipped Qty"
 msgstr "توجد كميات غير مشحونة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_exception_icon
+msgid "Icon"
+msgstr "الأيقونة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_exception_icon
+msgid "Icon to indicate an exception activity."
+msgstr "أيقونة تشير إلى نشاط استثنائي."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_mail_activity__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_pos_config__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_config_settings__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_groups__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_users__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_move__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_picking__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_warehouse__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr "إذا كان محددًا، فهناك رسائل جديدة تتطلب انتباهك."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__message_has_error
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr "إذا كان محددًا، فهناك خطأ في تسليم بعض الرسائل."
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -744,6 +1043,33 @@ msgid "Inventory Loss"
 msgstr "عجز المخزون"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_is_follower
+msgid "Is Follower"
+msgstr "متابع"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__write_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__write_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__write_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__write_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__write_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__write_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__write_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__write_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__write_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__write_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__write_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__write_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__pos_config_id
 msgid "Legacy Point of Sale"
 msgstr "نقطة البيع السابقة"
@@ -772,12 +1098,21 @@ msgstr "البند"
 
 #. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__lot_reference
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__lot_reference
 msgid "Lot / Serial Number"
 msgstr "رقم التشغيلة / الرقم التسلسلي"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__lot_key
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__lot_key
+msgid "Lot Key"
+msgstr "معرّف التشغيلة"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_transfer_request_main_warehouse_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_config_settings__ff_main_warehouse_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -798,6 +1133,11 @@ msgid "Manager"
 msgstr "مدير"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_type_icon
+msgid "Material Symbols icon e.g. checklist"
+msgstr "أيقونة من Material Symbols، مثل قائمة التحقق"
+
+#. module: ff_stock_transfer_request
 #: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__receipt_rate
 msgid "Mean of per-product net received/shipped percentages after receipt confirmation."
 msgstr "متوسط نسب صافي المستلم إلى المشحون لكل صنف بعد تأكيد الاستلام."
@@ -806,6 +1146,21 @@ msgstr "متوسط نسب صافي المستلم إلى المشحون لكل �
 #: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__fulfillment_rate
 msgid "Mean of per-product shipment percentages, capped at 100%, averaged equally over shipped requests."
 msgstr "متوسط نسب الشحن لكل صنف بحد أقصى 100%، ثم متوسط متساوي الأوزان للطلبات المشحونة."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_has_error
+msgid "Message Delivery error"
+msgstr "خطأ في تسليم الرسالة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_ids
+msgid "Messages"
+msgstr "الرسائل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__my_activity_date_deadline
+msgid "My Activity Deadline"
+msgstr "موعد نشاطي"
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
@@ -827,6 +1182,21 @@ msgid "My Requests"
 msgstr "طلباتي"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_date_deadline
+msgid "Next Activity Deadline"
+msgstr "موعد النشاط التالي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_summary
+msgid "Next Activity Summary"
+msgstr "ملخص النشاط التالي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_type_id
+msgid "Next Activity Type"
+msgstr "نوع النشاط التالي"
+
+#. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__next_reorder_date
 msgid "Next Reorder Date"
 msgstr "تاريخ إعادة الطلب التالي"
@@ -836,6 +1206,11 @@ msgstr "تاريخ إعادة الطلب التالي"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
 msgid "Next Step"
 msgstr "الإجراء التالي"
+
+#. module: ff_stock_transfer_request
+#: model:res.groups.privilege,placeholder:ff_stock_transfer_request.res_groups_privilege_ff_stock_transfer_request
+msgid "No"
+msgstr "لا"
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -875,13 +1250,34 @@ msgstr "لا يوجد مسؤول شحن معين: عين موظفًا أو جه�
 #. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__shipment_shortage_qty
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Not Shipped"
 msgstr "غير مشحون"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_needaction_counter
+msgid "Number of Actions"
+msgstr "عدد الإجراءات"
 
 #. module: ff_stock_transfer_request
 #: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__reorder_interval_days
 msgid "Number of days between automatically generated reorder requests."
 msgstr "عدد الأيام بين طلبات إعادة التوريد التلقائية."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_has_error_counter
+msgid "Number of errors"
+msgstr "عدد الأخطاء"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr "عدد الرسائل التي تتطلب إجراءً"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr "عدد الرسائل التي تعذر تسليمها"
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -1068,6 +1464,8 @@ msgstr "افتح طلب التحويل ونفذ الإجراء المطلوب. �
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_res_company__ff_transfer_request_transit_location_id
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_res_config_settings__ff_transit_location_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -1150,6 +1548,16 @@ msgid "Pending Shipment"
 msgstr "الشحن المعلق"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__picking_count
+msgid "Picking Count"
+msgstr "عدد العمليات المخزنية"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_pos_config
+msgid "Point of Sale Configuration"
+msgstr "إعدادات نقطة البيع"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
@@ -1182,6 +1590,7 @@ msgstr "جهز شحنة %s (%s)"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_ship_wizard
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -1288,6 +1697,11 @@ msgid "Quantity to Ship"
 msgstr "الكمية المطلوب شحنها"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__reason
+msgid "Reason"
+msgstr "السبب"
+
+#. module: ff_stock_transfer_request
 #: model:ir.model.fields.selection,name:ff_stock_transfer_request.selection__stock_picking__transfer_request_stage__receive
 msgid "Receipt"
 msgstr "استلام"
@@ -1341,6 +1755,7 @@ msgstr "لا يمكن أن تكون كميات الاستلام سالبة."
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_receive_wizard_line
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -1415,11 +1830,14 @@ msgid "Received"
 msgstr "المستلم"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__received_at
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__received_at
 msgid "Received At"
 msgstr "وقت الاستلام"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__received_by
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__received_by
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
 msgid "Received By"
@@ -1434,6 +1852,7 @@ msgstr "مسؤول الاستلام:"
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__total_received_qty
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__received_qty
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -1467,6 +1886,11 @@ msgstr "هل تريد إتاحة الطلب لموظف مخزن آخر؟"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__difference_qty
 msgid "Remaining"
 msgstr "المتبقي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__remaining_parent_id
+msgid "Remaining Parent"
+msgstr "الطلب الأصلي للكميات المتبقية"
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -1513,7 +1937,10 @@ msgid "Reordered From"
 msgstr "أُعيد طلبه من"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_decline_wizard__request_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__request_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__request_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__request_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__request_id
 msgid "Request"
 msgstr "الطلب"
@@ -1575,6 +2002,7 @@ msgstr "تم إلغاء الطلب بواسطة مدير مصرح له."
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__request_date
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__request_date
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
@@ -1658,6 +2086,7 @@ msgstr "المطلوب"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__requested_delivery_date
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__requested_delivery_date
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
@@ -1689,6 +2118,7 @@ msgstr "يجب أن تكون الكميات المطلوبة أكبر من صف�
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__total_requested_qty
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__requested_qty
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -1718,6 +2148,7 @@ msgstr "وحدة الطلب"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__user_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__user_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
@@ -1796,6 +2227,11 @@ msgstr "أرقام التشغيلات أو الأرقام التسلسلية ا�
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__resolution
 msgid "Resolution"
 msgstr "طريقة التسوية"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_user_id
+msgid "Responsible User"
+msgstr "المستخدم المسؤول"
 
 #. module: ff_stock_transfer_request
 #: model:ir.model.fields.selection,name:ff_stock_transfer_request.selection__stock_picking__transfer_request_stage__return
@@ -1920,6 +2356,11 @@ msgid "Settle Receipt Discrepancy"
 msgstr "تسوية فرق الاستلام"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__settlement_mode
+msgid "Settlement Mode"
+msgstr "وضع التسوية"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Settlement quantity exceeds the outstanding discrepancy."
@@ -1972,6 +2413,7 @@ msgstr "لا يمكن أن تكون كميات الشحن سالبة."
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_ship_wizard_line
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -2007,6 +2449,7 @@ msgstr "إذن الشحن"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__transit_location_id
 msgid "Shipment Transit Location"
 msgstr "موقع البضاعة بالطريق للطلب"
 
@@ -2044,11 +2487,14 @@ msgid "Shipped / Awaiting Receipt"
 msgstr "تم الشحن / في انتظار الاستلام"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__shipped_at
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__shipped_at
 msgid "Shipped At"
 msgstr "وقت الشحن"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__shipped_by
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__shipped_by
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
 msgid "Shipped By"
@@ -2063,6 +2509,7 @@ msgstr "مسؤول الشحن:"
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__total_shipped_qty
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__shipped_qty
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -2090,6 +2537,11 @@ msgid "Signature: __________________"
 msgstr "التوقيع: __________________"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr "خطأ في تسليم الرسالة النصية"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
@@ -2104,6 +2556,7 @@ msgstr "يجب أن يختلف مخزن المصدر عن مخزن الوجهة.
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__source_warehouse_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__source_warehouse_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
@@ -2122,8 +2575,15 @@ msgid "Source Warehouse:"
 msgstr "المخزن المصدر:"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__staffing_warning
+msgid "Staffing Warning"
+msgstr "تنبيه تعيين الموظفين"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__state
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__state
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
@@ -2136,9 +2596,19 @@ msgid "Status"
 msgstr "الحالة"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_state
+msgid "Status based on activities\nOverdue: Due date is already passed\nToday: Activity date is today\nPlanned: Future activities."
+msgstr "الحالة بناءً على الأنشطة\nمتأخر: انقضى الموعد المحدد\nاليوم: موعد النشاط اليوم\nمخطط: أنشطة مستقبلية."
+
+#. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
 msgid "Status:"
 msgstr "الحالة:"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_stock_move
+msgid "Stock Move"
+msgstr "حركة مخزنية"
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -2204,6 +2674,7 @@ msgstr "فرق استلام التحويل"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
@@ -2223,6 +2694,7 @@ msgstr "تم رفض طلب التحويل المخزني"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_request_line
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -2236,6 +2708,7 @@ msgstr "بند طلب تحويل المخزون"
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model:ir.actions.act_window,name:ff_stock_transfer_request.action_transfer_request
+#: model:ir.actions.server,name:ff_stock_transfer_request.action_transfer_request_home
 #: model:ir.module.category,name:ff_stock_transfer_request.module_category_ff_stock_transfer_request
 #: model:ir.module.module,shortdesc:base.module_ff_stock_transfer_request
 #: model:res.groups.privilege,name:ff_stock_transfer_request.res_groups_privilege_ff_stock_transfer_request
@@ -2262,6 +2735,7 @@ msgstr "بيان التحويل المخزني"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__stock_uom_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
 msgid "Stock UoM"
 msgstr "وحدة قياس المخزون"
@@ -2298,6 +2772,7 @@ msgid "Submitted"
 msgstr "مُقدّم"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__submitted_at
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__submitted_at
 msgid "Submitted At"
 msgstr "وقت تقديم الطلب"
@@ -2314,6 +2789,7 @@ msgid "Switch to the request company before performing this operation."
 msgstr "انتقل إلى شركة الطلب قبل تنفيذ العملية."
 
 #. module: ff_stock_transfer_request
+#: model:ir.actions.server,name:ff_stock_transfer_request.ir_cron_sync_stock_transfer_activities_ir_actions_server
 #: model:ir.cron,name:ff_stock_transfer_request.ir_cron_sync_stock_transfer_activities
 msgid "Synchronize Stock Transfer Activities"
 msgstr "مزامنة مهام التحويلات المخزنية"
@@ -2470,6 +2946,11 @@ msgid "This request no longer has an open receipt to confirm."
 msgstr "لم يعد لهذا الطلب استلام مفتوح للتأكيد."
 
 #. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_stock_picking
+msgid "Transfer"
+msgstr "تحويل"
+
+#. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Transfer assignees must belong to the company."
@@ -2482,8 +2963,11 @@ msgstr "طلب عجز التحويل"
 
 #. module: ff_stock_transfer_request
 #: model:ir.actions.act_window,name:ff_stock_transfer_request.action_transfer_performance_report
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_performance_report
 #: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_performance_report
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_graph
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_pivot
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
 msgid "Transfer Performance Analysis"
 msgstr "تحليل أداء التحويلات المخزنية"
@@ -2569,6 +3053,8 @@ msgstr "مسؤول مخزن طلبات التحويل"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_transfer_request_transit_location_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_config_settings__ff_transit_location_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -2587,6 +3073,17 @@ msgstr "انتهت مرحلة التحويل المخزني."
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "transfer_request_id"
+msgstr "transfer_request_id"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__transit_isolated
+msgid "Transit Isolated"
+msgstr "موقع انتقالي منفصل"
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
@@ -2595,6 +3092,16 @@ msgstr "انتهت مرحلة التحويل المخزني."
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
 msgid "Transit Location"
 msgstr "موقع العبور"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Transit location used between source and destination warehouses. Leave empty to use the company internal transit location."
+msgstr "الموقع الانتقالي المستخدم بين المخزن المصدر ومخزن الوجهة. اتركه فارغًا لاستخدام الموقع الانتقالي الداخلي للشركة."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__activity_exception_decoration
+msgid "Type of the exception activity on record."
+msgstr "نوع النشاط الاستثنائي في السجل."
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -2611,6 +3118,7 @@ msgid "UoM"
 msgstr "وحدة القياس"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_res_users
 #: model:res.groups,name:ff_stock_transfer_request.group_transfer_request_user
 msgid "User"
 msgstr "مستخدم"
@@ -2659,6 +3167,16 @@ msgid "Waiting for the source warehouse to prepare the shipment."
 msgstr "بانتظار تجهيز الشحنة من المخزن الرئيسي."
 
 #. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_stock_warehouse
+msgid "Warehouse"
+msgstr "المخزن"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__warehouse_locked
+msgid "Warehouse Locked"
+msgstr "المخزن مقفل"
+
+#. module: ff_stock_transfer_request
 #: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_queue_all
 msgid "Warehouse Requests"
 msgstr "طلبات المخزن"
@@ -2668,6 +3186,12 @@ msgstr "طلبات المخزن"
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Warehouse setup required"
 msgstr "يلزم إعداد المخزن"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__wizard_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__wizard_id
+msgid "Wizard"
+msgstr "نافذة الإجراء"
 
 #. module: ff_stock_transfer_request
 #. odoo-python

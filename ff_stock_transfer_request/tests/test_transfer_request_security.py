@@ -468,6 +468,15 @@ class TestStockTransferRequestSecurity(TransactionCase):
 
         self.env['res.lang']._activate_lang('ar_001')
         self.env['ir.module.module'].search([('name', '=', 'ff_stock_transfer_request')])._update_translations(['ar_001'])
+        # Check live metadata, selections and newly localized field labels,
+        # not just the presence of terms in the PO file.
+        arabic = request.with_context(lang='ar_001')
+        meta = arabic.fields_get(['state', 'received_by', 'next_step'])
+        self.assertRegex(meta['received_by']['string'], r'[\u0600-\u06ff]')
+        self.assertRegex(meta['next_step']['string'], r'[\u0600-\u06ff]')
+        self.assertRegex(dict(meta['state']['selection'])['submitted'], r'[\u0600-\u06ff]')
+        self.assertRegex(self.env.ref('ff_stock_transfer_request.group_transfer_request_user').with_context(lang='ar_001').name, r'[\u0600-\u06ff]')
+        self.assertRegex(self.env['ff.stock.transfer.performance.report'].with_context(lang='ar_001').fields_get(['destination_warehouse_id'])['destination_warehouse_id']['string'], r'[\u0600-\u06ff]')
         with self.assertRaisesRegex(ValidationError, 'المتاح'):
             request.with_user(manager).with_context(lang='ar_001')._ship_quantities({product: 5})
         self.assertFalse(request.sudo().picking_ids)
