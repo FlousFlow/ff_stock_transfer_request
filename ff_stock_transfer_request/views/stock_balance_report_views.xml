@@ -1,0 +1,48 @@
+<odoo>
+    <record id="view_stock_balance_report_list" model="ir.ui.view">
+        <field name="name">ff.stock.balance.report.list</field>
+        <field name="model">ff.stock.balance.report</field>
+        <field name="arch" type="xml">
+            <list string="Stock Balances" create="0" edit="0" delete="0" decoration-danger="available_qty &lt; 0">
+                <field name="warehouse_id"/>
+                <field name="product_id"/>
+                <field name="default_code" optional="show"/>
+                <field name="barcode" optional="hide"/>
+                <field name="uom_id"/>
+                <field name="on_hand_qty"/>
+                <field name="reserved_qty"/>
+                <field name="available_qty"/>
+                <field name="in_transit_qty"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_stock_balance_report_search" model="ir.ui.view">
+        <field name="name">ff.stock.balance.report.search</field>
+        <field name="model">ff.stock.balance.report</field>
+        <field name="arch" type="xml">
+            <search string="Stock Balances">
+                <field name="product_id" filter_domain="['|', '|', ('product_id', 'ilike', self), ('default_code', 'ilike', self), ('barcode', 'ilike', self)]"/>
+                <field name="warehouse_id" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+                <field name="default_code"/>
+                <field name="barcode"/>
+                <filter name="available" string="Available Stock" domain="[('available_qty', '&gt;', 0)]"/>
+                <filter name="out_of_stock" string="Out of Stock" domain="[('on_hand_qty', '&lt;=', 0)]"/>
+                <filter name="in_transit" string="In Transit" domain="[('in_transit_qty', '&gt;', 0)]"/>
+                <group>
+                    <filter name="group_warehouse" string="Warehouse" context="{'group_by': 'warehouse_id'}" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+                    <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_stock_balance_report" model="ir.actions.act_window">
+        <field name="name">Stock Balances</field>
+        <field name="res_model">ff.stock.balance.report</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_stock_balance_report_list"/>
+        <field name="search_view_id" ref="view_stock_balance_report_search"/>
+    </record>
+    <menuitem id="menu_stock_balance_report" name="Stock Balances" parent="menu_transfer_request_root"
+              action="action_stock_balance_report" sequence="60" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_manager"/>
+</odoo>

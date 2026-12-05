@@ -255,6 +255,11 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(shipment.state, 'done')
         self.assertEqual(request.state, 'awaiting_receipt')
         self.assertEqual(request.total_shipped_qty, 3)
+        self.env.flush_all()
+        balance_domain = [('warehouse_id', '=', destination.id), ('product_id', '=', product.id)]
+        balance = self.env['ff.stock.balance.report'].with_user(receiver).search(balance_domain)
+        self.assertEqual(balance.in_transit_qty, 3)
+        self.assertEqual(balance.on_hand_qty, 0)
         self.assertEqual(request.line_ids.requested_qty, 5)
         self.assertEqual(shipment.move_ids.product_uom_qty, 3)
         self.assertEqual(request.pending_ship_qty, 2)
@@ -309,6 +314,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.state, 'receipt_discrepancy')
         self.assertEqual(request.total_received_qty, 2)
         self.assertEqual(request.pending_receipt_qty, 1)
+        self.env.flush_all()
+        balance = self.env['ff.stock.balance.report'].with_user(receiver).search(balance_domain)
+        self.assertEqual(balance.in_transit_qty, 1)
+        self.assertEqual(balance.on_hand_qty, 2)
         self.assertEqual(request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_discrepancy']).user_id, manager)
         self.assertTrue(all('Confirm remaining receipt' in a.summary for a in request.sudo().activity_search([receive_type])))
         self.assertTrue(request.has_discrepancy)
@@ -317,6 +326,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
         request.invalidate_recordset()
         self.assertEqual(request.state, 'completed')
         self.assertEqual(request.pending_receipt_qty, 0)
+        self.env.flush_all()
+        balance = self.env['ff.stock.balance.report'].with_user(receiver).search(balance_domain)
+        self.assertEqual(balance.in_transit_qty, 0)
+        self.assertEqual(balance.on_hand_qty, 3)
         self.assertTrue(request.with_user(requester).has_unshipped_qty)
         self.assertEqual(request.with_user(requester).next_step, 'Closed - some quantities not shipped')
         self.env.flush_all()
@@ -508,6 +521,71 @@ class TestStockTransferRequestSecurity(TransactionCase):
             self.assertNotIn(self.env.ref('stock.int_picking').id, Menu.with_user(user)._visible_menu_ids())
             self.assertIn(self.env.ref('stock.in_picking').id, Menu.with_user(user)._visible_menu_ids())
             self.assertIn(self.env.ref('stock.out_picking').id, Menu.with_user(user)._visible_menu_ids())
+
+    def test_stock_balance_report_is_warehouse_scoped_and_read_only(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        branch = self.env['stock.warehouse'].create({
+            'name': 'Balance Branch', 'code': 'BLB', 'company_id': company.id,
+        })
+        def make_user(login, role, warehouse=None):
+            user = self.env['res.users'].create({
+                'name': login, 'login': login, 'company_id': company.id,
+                'company_ids': [Command.set([company.id])],
+                'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                    self.env.ref('ff_stock_transfer_request.group_transfer_request_' + role).id])],
+            })
+            if warehouse:
+                user.with_company(company).property_warehouse_id = warehouse
+            return user
+        officer = make_user('balance-officer', 'user', source)
+        employee = make_user('balance-employee', 'user', branch)
+        unassigned = make_user('balance-unassigned', 'user')
+        manager = make_user('balance-manager', 'manager')
+        product = self.env['product.product'].create({
+            'name': 'Balance Product', 'is_storable': True, 'default_code': 'BAL-001', 'barcode': '990000000001',
+        })
+        shelf = self.env['stock.location'].create({
+            'name': 'Balance Shelf', 'location_id': branch.lot_stock_id.id,
+            'usage': 'internal', 'company_id': company.id,
+        })
+        Quant = self.env['stock.quant']
+        Quant._update_available_quantity(product, source.lot_stock_id, 100)
+        Quant._update_available_quantity(product, branch.lot_stock_id, 20)
+        Quant._update_available_quantity(product, shelf, 5)
+        Quant._update_reserved_quantity(product, branch.lot_stock_id, 3)
+        self.env.flush_all()
+        Report = self.env['ff.stock.balance.report']
+        domain = [('product_id', '=', product.id)]
+        branch_row = Report.with_user(employee).search(domain)
+        self.assertEqual(branch_row.warehouse_id, branch)
+        self.assertEqual(branch_row.on_hand_qty, 25)
+        self.assertEqual(branch_row.reserved_qty, 3)
+        self.assertEqual(branch_row.available_qty, 22)
+        self.assertEqual(branch_row.default_code, 'BAL-001')
+        self.assertEqual(branch_row.barcode, '990000000001')
+        self.assertEqual(branch_row.uom_id, product.uom_id)
+        source_row = Report.with_user(officer).search(domain)
+        self.assertEqual(source_row.warehouse_id, source)
+        self.assertEqual(source_row.on_hand_qty, 100)
+        self.assertEqual(set(Report.with_user(manager).search(domain).warehouse_id.ids), {source.id, branch.id})
+        self.assertFalse(Report.with_user(unassigned).search(domain))
+        self.assertFalse(Report.with_user(employee).search(domain + [('warehouse_id', '=', source.id)]))
+        with self.assertRaises(AccessError):
+            source_row.with_user(employee).read(['on_hand_qty'])
+        with self.assertRaises(AccessError):
+            branch_row.write({'on_hand_qty': 999})
+        with self.assertRaises(AccessError):
+            branch_row.unlink()
+        with self.assertRaises(AccessError):
+            Report.with_user(employee).create({'warehouse_id': branch.id, 'product_id': product.id})
+        self.assertEqual(Report.with_user(employee).search_count([('barcode', '=', '990000000001')]), 1)
+        # Standard export reads the same secured model, rather than exposing quants.
+        exported = branch_row.export_data(['on_hand_qty', 'available_qty'])
+        self.assertEqual(exported['datas'], [[25.0, 22.0]])
+        employee.with_company(company).property_warehouse_id = source
+        self.assertEqual(Report.with_user(employee).search(domain).warehouse_id, source)
 
     def test_manual_interwarehouse_transfer_guard_preserves_native_routes(self):
         company = self.env.company

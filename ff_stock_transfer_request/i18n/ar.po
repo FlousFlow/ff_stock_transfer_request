@@ -523,6 +523,7 @@ msgstr "مغلق - بعض الكميات لم تشحن"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__company_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__company_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__company_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__company_id
 msgid "Company"
 msgstr "الشركة"
 
@@ -832,6 +833,9 @@ msgstr "الفرق: %s"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_move__display_name
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_picking__display_name
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_warehouse__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_actions_act_window__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_ui_menu__display_name
 msgid "Display Name"
 msgstr "الاسم المعروض"
 
@@ -990,6 +994,9 @@ msgstr "أيقونة تشير إلى نشاط استثنائي."
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_move__id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_picking__id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_warehouse__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_actions_act_window__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_ui_menu__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -1633,6 +1640,8 @@ msgstr "طباعة التحويل"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__product_id
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
 msgid "Product"
 msgstr "المنتج"
 
@@ -2737,6 +2746,7 @@ msgstr "بيان التحويل المخزني"
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__stock_uom_id
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__uom_id
 msgid "Stock UoM"
 msgstr "وحدة قياس المخزون"
 
@@ -3168,6 +3178,8 @@ msgstr "بانتظار تجهيز الشحنة من المخزن الرئيسي.
 
 #. module: ff_stock_transfer_request
 #: model:ir.model,name:ff_stock_transfer_request.model_stock_warehouse
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__warehouse_id
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
 msgid "Warehouse"
 msgstr "المخزن"
 
@@ -3274,3 +3286,62 @@ msgstr "القائمة"
 #: model:ir.model,name:ff_stock_transfer_request.model_ir_actions_act_window
 msgid "Action Window"
 msgstr "نافذة الإجراء"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_balance_report
+#: model:ir.actions.act_window,name:ff_stock_transfer_request.action_stock_balance_report
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_stock_balance_report
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_list
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
+msgid "Stock Balances"
+msgstr "أرصدة المخزون"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__default_code
+msgid "Internal Reference"
+msgstr "المعرف الداخلي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__barcode
+msgid "Barcode"
+msgstr "الباركود"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__on_hand_qty
+msgid "On Hand Quantity"
+msgstr "الرصيد الفعلي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__reserved_qty
+msgid "Reserved Quantity"
+msgstr "الكمية المحجوزة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__available_qty
+msgid "Available Quantity"
+msgstr "الكمية المتاحة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__in_transit_qty
+msgid "In Transit Quantity"
+msgstr "الكمية قيد النقل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_balance_report__in_transit_qty
+msgid "Net quantity shipped to this warehouse through transfer requests, not yet received, returned or settled as loss."
+msgstr "صافي الكميات المشحونة إلى هذا المخزن عبر طلبات التحويل ولم تُستلم أو تُرد أو تُسوَّ كفاقد."
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
+msgid "Available Stock"
+msgstr "المخزون المتاح"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
+msgid "Out of Stock"
+msgstr "نفد المخزون"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
+msgid "In Transit"
+msgstr "قيد النقل"
