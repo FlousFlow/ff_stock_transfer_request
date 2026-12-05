@@ -16,6 +16,8 @@ class StockTransferRequestShipWizard(models.TransientModel):
         values = super().default_get(fields_list)
         request = self.env['ff.stock.transfer.request'].browse(self.env.context.get('default_request_id')).exists()
         if request:
+            request._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+            request._check_warehouse_access('source')
             values['request_id'] = request.id
             shipped = request._done_qty_by_product('ship')
             values['line_ids'] = [(0, 0, {
@@ -65,6 +67,8 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
         values = super().default_get(fields_list)
         request = self.env['ff.stock.transfer.request'].browse(self.env.context.get('default_request_id')).exists()
         if request:
+            request._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
+            request._check_warehouse_access('receiver')
             values['request_id'] = request.id
             shipped, received = request._done_qty_by_product('ship'), request._done_qty_by_product('receive')
             values['line_ids'] = [(0, 0, {

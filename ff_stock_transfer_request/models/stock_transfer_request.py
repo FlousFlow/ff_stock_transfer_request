@@ -220,6 +220,7 @@ class StockTransferRequest(models.Model):
                     parent.check_access('read')
                     if parent.state != 'completed' or parent.user_id != self.env.user or parent.pos_config_id.id != vals.get('pos_config_id'):
                         raise AccessError(_('Invalid reorder source request.'))
+            vals.setdefault('reorder_parent_id', False)
             vals['name'] = sequence.next_by_code('ff.stock.transfer.request') or 'New'
             vals.update({
                 'state': 'draft', 'receipt_confirmed': False, 'receipt_discrepancy_reason': False,
@@ -441,9 +442,7 @@ class StockTransferRequest(models.Model):
                 raise ValidationError(_('Only storable products can be transferred.'))
             if line.product_id.active is False:
                 raise ValidationError(_('Archived products cannot be requested.'))
-            try:
-                line.uom_id._compute_quantity(1.0, line.product_id.uom_id)
-            except (UserError, ValueError):
+            if not line.uom_id._has_common_reference(line.product_id.uom_id):
                 raise ValidationError(_('The unit of measure must be compatible with the product UoM.'))
             if not isfinite(line.requested_qty) or line.requested_qty <= 0:
                 raise ValidationError(_('Requested quantities must be positive.'))
@@ -581,7 +580,14 @@ class StockTransferRequest(models.Model):
         }
 
     def _validate_picking(self, picking):
-        result = picking.sudo().button_validate()
+        # A final request decision cannot generate an implicit backorder.
+        for move in picking.move_ids:
+            if move.uom_id.compare(move.quantity, move.product_uom_qty) != 0:
+                raise ValidationError(_('The transfer could not reserve the full entered quantity.'))
+            if move.product_id.tracking != 'none' and any(not ml.lot_id for ml in move.move_line_ids):
+                raise ValidationError(_('The transfer requires reserved lot or serial numbers.'))
+        picking.move_ids.picked = True
+        picking.sudo().button_validate()
         if picking.state != 'done':
             raise UserError(_('The transfer was not validated. Review stock availability and tracking details; no transfer was posted.'))
 
@@ -604,14 +610,14 @@ class StockTransferRequest(models.Model):
         for product, qty in quantities.items():
             line = self.line_ids.filtered(lambda l: l.product_id == product)[:1]
             outstanding = line.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0)
-            if float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) > 0:
+            if product.uom_id.compare(qty, outstanding) > 0:
                 raise ValidationError(_('Shipment quantity for %s exceeds the outstanding request quantity.', product.display_name))
             available_qty = self.env['stock.quant'].sudo()._get_available_quantity(
                 product,
                 self.source_warehouse_id.lot_stock_id,
                 allow_negative=False,
             )
-            if float_compare(qty, available_qty, precision_rounding=product.uom_id.rounding) > 0:
+            if product.uom_id.compare(qty, available_qty) > 0:
                 raise ValidationError(_(
                     'Only %(available)s %(uom)s of %(product)s are available in the source warehouse. '
                     'You entered %(requested)s. Reduce the shipment quantity or replenish stock.',
@@ -663,15 +669,15 @@ class StockTransferRequest(models.Model):
             outstanding = shipped.get(product.id, 0.0) - received.get(product.id, 0.0)
             if not isfinite(qty) or qty < 0:
                 raise ValidationError(_('Receipt quantities cannot be negative.'))
-            if float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) > 0:
+            if product.uom_id.compare(qty, outstanding) > 0:
                 raise ValidationError(_('Receipt quantity for %s exceeds the shipped quantity awaiting receipt.', product.display_name))
-            has_discrepancy |= float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) != 0
+            has_discrepancy |= product.uom_id.compare(qty, outstanding) != 0
             if qty > 0:
                 available = self.env['stock.quant'].sudo()._get_available_quantity(
                     product, self._transit_location(), allow_negative=False)
-                if float_compare(qty, available, precision_rounding=product.uom_id.rounding) > 0:
+                if product.uom_id.compare(qty, available) > 0:
                     raise ValidationError(_('The received quantity exceeds available transit stock.'))
-                if product.tracking != 'none' and float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) != 0:
+                if product.tracking != 'none' and product.uom_id.compare(qty, outstanding) != 0:
                     raise ValidationError(_('Partial receipt of tracked products requires explicit lot or serial selection. No stock was posted.'))
         discrepancy_reason = (discrepancy_reason or '').strip()
         if has_discrepancy and not discrepancy_reason:
@@ -702,7 +708,7 @@ class StockTransferRequest(models.Model):
         for record in self:
             record._compute_totals()
             if record.receipt_confirmed:
-                state = 'receipt_discrepancy' if any(float_compare(line.awaiting_receipt, 0.0, precision_rounding=line.product_id.uom_id.rounding) > 0 for line in record.line_ids) else 'completed'
+                state = 'receipt_discrepancy' if any(line.product_id.uom_id.compare(line.awaiting_receipt, 0.0) > 0 for line in record.line_ids) else 'completed'
             elif record.total_received_qty:
                 state = 'partially_received'
             elif record.total_shipped_qty:
@@ -801,6 +807,16 @@ class StockTransferRequest(models.Model):
                     request.write({'next_reorder_date': fields.Date.add(today, days=request.reorder_interval_days)})
             except (UserError, AccessError, ValidationError):
                 _logger.exception('Automatic transfer reorder failed for request %s', request.id)
+        return True
+
+    def action_stop_reorder(self):
+        self.ensure_one()
+        self._lock_request()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        if not self._is_manager() and self.user_id != self.env.user:
+            raise AccessError(_('Only the requesting user may edit this draft.'))
+        self.sudo().write({'reorder_enabled': False, 'next_reorder_date': False})
+        self.sudo().message_post(body=_('Automatic reorder was stopped.'), subtype_xmlid='mail.mt_note')
         return True
 
     def action_view_pickings(self):
@@ -904,7 +920,5 @@ class StockTransferRequestLine(models.Model):
             if not isfinite(line.requested_qty) or line.requested_qty <= 0:
                 raise ValidationError(_('Requested quantity must be positive.'))
             if line.product_id:
-                try:
-                    line.uom_id._compute_quantity(1.0, line.product_id.uom_id)
-                except (UserError, ValueError):
+                if not line.uom_id._has_common_reference(line.product_id.uom_id):
                     raise ValidationError(_('The unit of measure must be compatible with the product UoM.'))

@@ -1375,3 +1375,24 @@ msgstr "كمية الاستلام تتجاوز المخزون المتاح با�
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Partial receipt of tracked products requires explicit lot or serial selection. No stock was posted."
 msgstr "يتطلب الاستلام الجزئي للأصناف المتتبعة تحديد أرقام التشغيلات أو الأرقام التسلسلية. لم يتم ترحيل أي مخزون."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The transfer could not reserve the full entered quantity."
+msgstr "تعذر حجز كامل الكمية المدخلة للتحويل."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The transfer requires reserved lot or serial numbers."
+msgstr "يتطلب التحويل حجز أرقام التشغيلات أو الأرقام التسلسلية."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Automatic reorder was stopped."
+msgstr "تم إيقاف إعادة الطلب التلقائي."
