@@ -92,6 +92,77 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaisesRegex(UserError, "only be changed while the request is in draft"):
             line.write({"requested_qty": 2})
 
+    def test_duplicate_warning_and_withdraw_before_preparation(self):
+        company = self.env.company
+        main = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = main
+        branch = self.env['stock.warehouse'].create({'name': 'Duplicate Branch', 'code': 'DPB', 'company_id': company.id})
+        other = self.env['stock.warehouse'].create({'name': 'Other Duplicate Branch', 'code': 'ODB', 'company_id': company.id})
+        def make_user(login, warehouse):
+            user = self.env['res.users'].create({
+                'name': login, 'login': login, 'company_id': company.id,
+                'company_ids': [Command.set([company.id])],
+                'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                    self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id])],
+            })
+            user.with_company(company).property_warehouse_id = warehouse
+            return user
+        first = make_user('dup-first', branch)
+        second = make_user('dup-second', branch)
+        officer = make_user('dup-officer', main)
+        outsider = make_user('dup-outsider', other)
+        product = self.env['product.product'].create({'name': 'Duplicate Test Product', 'is_storable': True})
+        self.env['stock.quant']._update_available_quantity(product, main.lot_stock_id, 50)
+        Request = self.env['ff.stock.transfer.request']
+        def create_request(user, qty):
+            return Request.with_user(user).create({
+                'line_ids': [Command.create({'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': qty})],
+            })
+        original = create_request(first, 10)
+        candidate = create_request(second, 3)
+        self.assertFalse(candidate._duplicate_open_request_warning())
+        original.action_submit()
+        self.assertTrue(original.can_withdraw)
+        self.assertFalse(original.with_user(second).can_withdraw)
+        with self.assertRaises(AccessError):
+            original.with_user(second).action_withdraw()
+        with self.assertRaises(AccessError):
+            original.with_user(outsider).action_withdraw()
+        warning = candidate.action_submit()
+        self.assertEqual(warning['res_model'], 'ff.stock.transfer.duplicate.wizard')
+        self.assertIn('10.0', warning['context']['default_warning_text'])
+        self.assertEqual(candidate.state, 'draft')
+        self.assertFalse(create_request(outsider, 2)._duplicate_open_request_warning())
+        self.assertTrue(original.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_ship']))
+        original.action_withdraw()
+        self.assertEqual(original.state, 'draft')
+        self.assertFalse(original.submitted_by)
+        self.assertFalse(original.submitted_at)
+        self.assertFalse(original.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_ship']))
+        self.assertFalse(original.with_user(officer).has_access('read'))
+        self.assertTrue(original.can_edit)
+        self.assertFalse(candidate._duplicate_open_request_warning())
+        original.action_submit()
+        warning = candidate.action_submit()
+        wizard = self.env[warning['res_model']].with_user(second).with_context(**warning['context']).create({})
+        wizard.action_confirm_submission()
+        self.assertEqual(candidate.state, 'submitted')
+        self.assertTrue(candidate.sudo().message_ids.filtered(lambda message: 'Overlapping open stock requests acknowledged' in message.body))
+        original.with_user(officer).action_fill_prepared_shipment()
+        self.assertTrue(original.preparation_started)
+        self.assertFalse(original.can_withdraw)
+        with self.assertRaisesRegex(UserError, 'before warehouse preparation'):
+            original.action_withdraw()
+        original.with_user(officer).action_release_preparation()
+        with self.assertRaisesRegex(UserError, 'before warehouse preparation'):
+            original.action_withdraw()
+        original.with_user(officer)._ship_quantities({product: 4})
+        third = create_request(first, 1)
+        self.assertIn('in transit 4.0', third._duplicate_open_request_warning())
+        self.assertIn('awaiting shipment 3.0', third._duplicate_open_request_warning())
+        with self.assertRaisesRegex(UserError, 'before warehouse preparation'):
+            original.action_withdraw()
+
     def test_requester_cannot_choose_a_warehouse_they_are_not_assigned_to(self):
         company = self.env.company
         warehouse = self.env["stock.warehouse"].create({
@@ -841,9 +912,15 @@ class TestStockTransferRequestSecurity(TransactionCase):
             request._settle_discrepancy({product: 2}, {}, 'loss', 'Missing account.')
         self.assertEqual(request.pending_receipt_qty, 2)
         company.ff_transfer_loss_account_id = loss_account
-        settlement_action = request.action_open_settlement()
+        settlement_manager = self.env['res.users'].create({
+            'name': 'Settlement Accounting Manager', 'login': 'settlement-accounting-manager',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_manager').id])],
+        })
+        settlement_action = request.with_user(settlement_manager).action_open_settlement()
         self.assertEqual(settlement_action['views'][0][0], self.env.ref('ff_stock_transfer_request.view_transfer_settlement_wizard_form').id)
-        Wizard = self.env[settlement_action['res_model']].with_context(**settlement_action['context'])
+        Wizard = self.env[settlement_action['res_model']].with_user(settlement_manager).with_context(**settlement_action['context'])
         self.assertEqual(set(k for k, _label in Wizard._fields['resolution'].selection), {'return', 'loss'})
         form = Form(Wizard, view='ff_stock_transfer_request.view_transfer_settlement_wizard_form')
         self.assertEqual(form.resolution, 'return')

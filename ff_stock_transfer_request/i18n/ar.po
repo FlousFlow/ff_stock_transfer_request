@@ -474,6 +474,7 @@ msgstr "يمكن تقديم الطلب"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_duplicate_wizard_form
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -718,6 +719,7 @@ msgstr "إنشاء طلبات إعادة التوريد المخزني تلقا�
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__create_uid
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__create_uid
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__create_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -729,6 +731,7 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__create_date
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__create_date
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__create_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -839,6 +842,7 @@ msgstr "الفرق: %s"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_actions_act_window__display_name
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_ui_menu__display_name
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_quant__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__display_name
 msgid "Display Name"
 msgstr "الاسم المعروض"
 
@@ -1001,6 +1005,7 @@ msgstr "أيقونة تشير إلى نشاط استثنائي."
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_actions_act_window__id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_ui_menu__id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_quant__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -1066,6 +1071,7 @@ msgstr "متابع"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__write_uid
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__write_uid
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__write_uid
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -1077,6 +1083,7 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__write_date
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__write_date
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__write_date
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -1956,6 +1963,7 @@ msgstr "أُعيد طلبه من"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__request_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__request_id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard__request_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__request_id
 msgid "Request"
 msgstr "الطلب"
 
@@ -3446,3 +3454,76 @@ msgstr "لم يُرحّل قيد فاقد التحويلات. راجع إعدا�
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_settlement_wizard_form
 msgid "Quantity to Settle"
 msgstr "الكمية المراد تسويتها"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_withdraw
+msgid "Can Withdraw"
+msgstr "يمكن سحب الطلب"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__preparation_started
+msgid "Preparation Started"
+msgstr "بدأ التجهيز"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Withdraw to Draft"
+msgstr "سحب الطلب إلى المسودة"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Withdraw this request and return it to draft?"
+msgstr "هل تريد سحب هذا الطلب وإعادته إلى المسودة؟"
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "You can only withdraw a submitted request before warehouse preparation begins."
+msgstr "يمكن سحب الطلب المقدم فقط قبل بدء تجهيز المخزن."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Request withdrawn to draft before preparation."
+msgstr "تم سحب الطلب إلى المسودة قبل بدء التجهيز."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_stock_transfer_duplicate_wizard
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_duplicate_wizard_form
+msgid "Overlapping Stock Requests"
+msgstr "طلبات مخزنية متداخلة"
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "%(product)s: awaiting shipment %(unshipped)s; in transit %(transit)s (%(unit)s)."
+msgstr "%(product)s: بانتظار الشحن %(unshipped)s؛ قيد النقل %(transit)s (%(unit)s)."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Submit requests individually when overlapping open requests exist."
+msgstr "قدّم الطلبات كلًا على حدة عند وجود طلبات مفتوحة متداخلة."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_duplicate_wizard__warning_text
+msgid "Outstanding Quantities"
+msgstr "الكميات المعلقة"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_duplicate_wizard_form
+msgid "Open requests already contain some of these products for this branch. Review their outstanding quantities before continuing."
+msgstr "توجد طلبات مفتوحة تتضمن بعض هذه المنتجات لهذا الفرع. راجع الكميات المعلقة قبل المتابعة."
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_duplicate_wizard_form
+msgid "Submit Anyway"
+msgstr "التقديم على أي حال"
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
+msgid "Overlapping open stock requests acknowledged before submission."
+msgstr "تم الإقرار بوجود طلبات مخزنية مفتوحة متداخلة قبل التقديم."

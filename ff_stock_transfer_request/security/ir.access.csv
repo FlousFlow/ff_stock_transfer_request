@@ -36,3 +36,4 @@ access_transfer_request_warehouse_manager,transfer.request.warehouse.manager,sto
 access_transfer_performance_manager,transfer.performance.manager,ff.stock.transfer.performance.report,ff_stock_transfer_request.group_transfer_request_manager,r,"[('company_id', 'in', company_ids)]"
 access_stock_balance_user,stock.balance.user,ff.stock.balance.report,ff_stock_transfer_request.group_transfer_request_user,r,"[('company_id', '=', company_id), ('warehouse_id', '=', user.with_company(company_id).property_warehouse_id.id)]"
 access_stock_balance_manager,stock.balance.manager,ff.stock.balance.report,ff_stock_transfer_request.group_transfer_request_manager,r,"[('company_id', 'in', company_ids)]"
+access_transfer_duplicate_wizard_user,transfer duplicate wizard user,ff.stock.transfer.duplicate.wizard,ff_stock_transfer_request.group_transfer_request_user,crud,

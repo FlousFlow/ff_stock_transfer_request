@@ -234,3 +234,27 @@ class StockTransferRequestReceiveWizardLine(models.TransientModel):
     def _compute_difference_qty(self):
         for line in self:
             line.difference_qty = line.expected_qty - line.quantity
+
+
+
+class StockTransferDuplicateWizard(models.TransientModel):
+    _name = 'ff.stock.transfer.duplicate.wizard'
+    _description = 'Overlapping Stock Requests'
+
+    request_id = fields.Many2one('ff.stock.transfer.request', string='Request', required=True, readonly=True)
+    warning_text = fields.Text('Outstanding Quantities', readonly=True)
+
+    def action_confirm_submission(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.request_id._check_submit_ready()
+        # Explicit acknowledgement is advisory, never a bypass of request
+        # authorization or validation. Re-evaluate outstanding quantities
+        # for the audit trail rather than trusting text from the client.
+        warning = self.request_id._duplicate_open_request_warning()
+        if warning:
+            self.request_id.sudo().message_post(
+                body=self.env._('Overlapping open stock requests acknowledged before submission.'),
+                subtype_xmlid='mail.mt_note')
+        self.request_id._submit_confirmed()
+        return {'type': 'ir.actions.act_window_close'}

@@ -24,6 +24,7 @@
                 <header>
 
                     <button name="action_submit" type="object" string="Submit Request" class="btn-primary" invisible="not can_submit"/>
+                    <button name="action_withdraw" type="object" string="Withdraw to Draft" invisible="not can_withdraw" confirm="Withdraw this request and return it to draft?"/>
                     <button name="action_ship_prepared" type="object" string="Confirm Shipment" class="btn-primary" invisible="not can_ship" confirm="Ship only the quantities entered in the shipment column?"/>
                     <button name="action_fill_prepared_shipment" type="object" string="Fill Available Quantities" invisible="not can_ship"/>
 
@@ -37,7 +38,7 @@
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,awaiting_receipt,completed"/>
                 </header>
                 <sheet>
-                    <field name="can_edit" invisible="1"/><field name="can_submit" invisible="1"/>
+                    <field name="can_edit" invisible="1"/><field name="can_submit" invisible="1"/><field name="can_withdraw" invisible="1"/>
                     <field name="can_ship" invisible="1"/><field name="can_receive" invisible="1"/>
                     <field name="can_release_preparation" invisible="1"/><field name="can_request_remaining" invisible="1"/><field name="staffing_warning" invisible="1"/>
                     <field name="has_unshipped_qty" invisible="1"/>

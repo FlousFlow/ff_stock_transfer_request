@@ -268,6 +268,8 @@ class StockTransferRequest(models.Model):
     warehouse_locked = fields.Boolean(compute='_compute_allowed_warehouse_ids')
     can_edit = fields.Boolean(compute='_compute_ui_permissions')
     can_submit = fields.Boolean(compute='_compute_ui_permissions')
+    can_withdraw = fields.Boolean(compute='_compute_ui_permissions')
+    preparation_started = fields.Boolean('Preparation Started', readonly=True, copy=False)
     can_ship = fields.Boolean(compute='_compute_ui_permissions')
     can_release_preparation = fields.Boolean(compute='_compute_ui_permissions')
     can_request_remaining = fields.Boolean(compute='_compute_ui_permissions')
@@ -403,7 +405,8 @@ class StockTransferRequest(models.Model):
         return vals
 
     @api.depends('state', 'user_id', 'destination_warehouse_id', 'source_warehouse_id',
-                 'company_id', 'shipped_by', 'prepared_by', 'remaining_request_id', 'reorder_enabled', 'picking_ids.state')
+                 'company_id', 'shipped_by', 'prepared_by', 'prepared_at', 'preparation_started', 'line_ids.prepared_ship_qty',
+                 'remaining_request_id', 'reorder_enabled', 'picking_ids.state')
     @api.depends_context('uid', 'company')
     def _compute_ui_permissions(self):
         user = self.env.user
@@ -421,6 +424,7 @@ class StockTransferRequest(models.Model):
             can_create = manager or (operational and bool(assigned) and assigned != main and (not record.id or own))
             record.can_edit = allowed and can_create and record.state == 'draft'
             record.can_submit = record.can_edit
+            record.can_withdraw = allowed and own and record.state == 'submitted' and record._is_unprepared_for_withdrawal()
             source_access = allowed and operational and (manager or (assigned and assigned == source and assigned == main))
             record.can_ship = source_access and record.state == 'submitted' and (manager or not record.prepared_by or record.prepared_by == user)
             record.can_release_preparation = source_access and record.state == 'submitted' and bool(record.prepared_by) and (manager or record.prepared_by == user)
@@ -523,6 +527,7 @@ class StockTransferRequest(models.Model):
             vals['shipment_line_ids'] = []
             vals['prepared_by'] = False
             vals['prepared_at'] = False
+            vals['preparation_started'] = False
             vals['remaining_request_id'] = False
             if not self.env.su:
                 vals['remaining_parent_id'] = False
@@ -849,7 +854,7 @@ class StockTransferRequest(models.Model):
                 if record.prepared_by and record.prepared_by in (officers | managers):
                     officers = record.prepared_by
                 elif record.prepared_by:
-                    record.write({'prepared_by': False, 'prepared_at': False})
+                    record.write({'prepared_by': False, 'prepared_at': False, 'preparation_started': True})
                 recipients['ship'] = officers or managers
                 if not officers:
                     fallback.add('ship')
@@ -976,28 +981,100 @@ class StockTransferRequest(models.Model):
             if not isfinite(line.requested_qty) or line.requested_qty <= 0:
                 raise ValidationError(_('Requested quantities must be positive.'))
 
+    def _duplicate_open_request_warning(self):
+        self.ensure_one()
+        self.check_access('read')
+        products = self.line_ids.product_id
+        if not products or not self.destination_warehouse_id:
+            return ''
+        # Query only records accessible to the current caller, in the exact
+        # company and branch. Other users' private drafts are never included.
+        open_requests = self.search([
+            ('id', '!=', self.id), ('company_id', '=', self.company_id.id),
+            ('destination_warehouse_id', '=', self.destination_warehouse_id.id),
+            ('state', 'in', ('submitted', 'partially_shipped', 'awaiting_receipt', 'partially_received', 'receipt_discrepancy')),
+            ('line_ids.product_id', 'in', products.ids),
+        ])
+        totals = defaultdict(lambda: [0.0, 0.0])
+        for request in open_requests:
+            for line in request.line_ids.filtered(lambda line: line.product_id in products):
+                # Short shipments are final in this workflow: do not count
+                # their unshipped remainder as an outstanding supply request.
+                if request.state in ('submitted', 'partially_shipped'):
+                    totals[line.product_id.id][0] += line.remaining_to_ship
+                totals[line.product_id.id][1] += line.awaiting_receipt
+        lines = []
+        for product in products:
+            unshipped, transit = totals[product.id]
+            uom = product.uom_id
+            if uom.compare(unshipped + transit, 0) > 0:
+                lines.append(self.env._('%(product)s: awaiting shipment %(unshipped)s; in transit %(transit)s (%(unit)s).',
+                    product=product.display_name, unshipped=uom.round(unshipped),
+                    transit=uom.round(transit), unit=uom.display_name))
+        return '\n'.join(lines)
+
+    def _check_submit_ready(self):
+        self.ensure_one()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        self._lock_request()
+        if not self._is_manager() and self.user_id != self.env.user:
+            raise AccessError(_('Only the requesting user may edit this draft.'))
+        if self.state != 'draft':
+            raise UserError(_('Only draft requests can be submitted.'))
+        if not self.destination_warehouse_id.active:
+            raise UserError(_('Select an active branch warehouse different from the main warehouse.'))
+        self._check_warehouse_access('requester')
+        self._check_lines()
+        if self.reorder_enabled and self.reorder_interval_days <= 0:
+            raise ValidationError(_('The automatic reorder interval must be greater than zero.'))
+        if not self.source_warehouse_id:
+            raise UserError(_('Configure a main source warehouse in Inventory settings.'))
+
     def action_submit(self):
         for record in self.sorted('id'):
-            record._check_role('ff_stock_transfer_request.group_transfer_request_user')
-            record._lock_request()
-            if not record._is_manager() and record.user_id != self.env.user:
-                raise AccessError(_('Only the requesting user may edit this draft.'))
-            if record.state != 'draft':
-                raise UserError(_('Only draft requests can be submitted.'))
-            if not record.destination_warehouse_id.active:
-                raise UserError(_('Select an active branch warehouse different from the main warehouse.'))
-            record._check_warehouse_access('requester')
-            record._check_lines()
-            if record.reorder_enabled and record.reorder_interval_days <= 0:
-                raise ValidationError(_('The automatic reorder interval must be greater than zero.'))
-            if not record.source_warehouse_id:
-                raise UserError(_('Configure a main source warehouse in Inventory settings.'))
+            record._check_submit_ready()
+            warning = record._duplicate_open_request_warning()
+            if warning:
+                if len(self) != 1:
+                    raise UserError(self.env._('Submit requests individually when overlapping open requests exist.'))
+                return {
+                    'type': 'ir.actions.act_window', 'name': self.env._('Overlapping Stock Requests'),
+                    'res_model': 'ff.stock.transfer.duplicate.wizard', 'view_mode': 'form', 'target': 'new',
+                    'context': {'default_request_id': record.id, 'default_warning_text': warning},
+                }
+            record._submit_confirmed()
+        return True
+
+    def _submit_confirmed(self):
+        for record in self.sorted('id'):
+            record._check_submit_ready()
             record.message_post(body=_('Request submitted for warehouse preparation.'), subtype_xmlid='mail.mt_note')
             # Posting on a request requires write access. Request users only have
             # write access while the request is draft, so post before changing state.
             record.sudo().write({'state': 'submitted', 'submitted_by': self.env.uid, 'submitted_at': fields.Datetime.now()})
             record._sync_transfer_activities()
         return True
+
+    def _is_unprepared_for_withdrawal(self):
+        self.ensure_one()
+        record = self.sudo()
+        return not (record.preparation_started or record.prepared_by or record.prepared_at
+                    or record.picking_ids or record.loss_move_ids
+                    or any(record.line_ids.mapped('prepared_ship_qty')))
+
+    def action_withdraw(self):
+        self.ensure_one()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        self._lock_request()
+        self._check_warehouse_access('requester')
+        if not self._is_manager() and self.user_id != self.env.user:
+            raise AccessError(_('Only the requesting user may edit this draft.'))
+        if self.state != 'submitted' or not self._is_unprepared_for_withdrawal():
+            raise UserError(self.env._('You can only withdraw a submitted request before warehouse preparation begins.'))
+        self.sudo().write({'state': 'draft', 'submitted_by': False, 'submitted_at': False})
+        self.sudo().message_post(body=self.env._('Request withdrawn to draft before preparation.'), subtype_xmlid='mail.mt_note')
+        self._sync_transfer_activities()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def action_decline(self, reason):
         """Close an unshipped request with an auditable reason."""
@@ -1131,12 +1208,12 @@ class StockTransferRequest(models.Model):
     def _claim_shipment_preparation(self):
         self._check_shipment_preparation()
         if not self.prepared_by:
-            self.sudo().write({'prepared_by': self.env.uid, 'prepared_at': fields.Datetime.now()})
+            self.sudo().write({'prepared_by': self.env.uid, 'prepared_at': fields.Datetime.now(), 'preparation_started': True})
             self._sync_transfer_activities()
 
     def action_release_preparation(self):
         self._check_shipment_preparation()
-        self.sudo().write({'prepared_by': False, 'prepared_at': False})
+        self.sudo().write({'prepared_by': False, 'prepared_at': False, 'preparation_started': bool(self.preparation_started or self.prepared_by or self.prepared_at or any(self.sudo().line_ids.mapped('prepared_ship_qty')))})
         self._sync_transfer_activities()
         return True
 
