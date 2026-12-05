@@ -4,21 +4,24 @@
         <field name="model">ff.stock.transfer.ship.wizard</field>
         <field name="arch" type="xml">
             <form string="Prepare &amp; Ship">
+                <field name="has_tracking" invisible="1"/>
                 <group><field name="request_id" options="{'no_open': True}"/></group>
-                <div class="alert alert-info" role="status">Enter the quantities physically prepared for shipment. Available stock is shown before confirmation.</div>
+                <div class="alert alert-info" role="status">Check the suggested lots or serial numbers against the actual prepared stock. The totals must match the request shipment quantities.</div>
                 <field name="line_ids">
-                    <list editable="bottom" create="0" delete="0" decoration-warning="shortage_qty &gt; 0" decoration-danger="quantity &gt; available_qty or quantity &lt; 0">
+                    <list editable="bottom" create="0" delete="0" decoration-danger="quantity &gt; available_qty or quantity &lt; 0">
                         <field name="product_id" force_save="1" options="{'no_open': True}"/>
                         <field name="uom_id" force_save="1"/>
-                        <field name="requested_qty" force_save="1"/>
+                        <field name="lot_key" column_invisible="1" force_save="1"/>
+                        <field name="lot_reference" column_invisible="not parent.has_tracking" force_save="1"/>
+                        <field name="requested_qty" force_save="1" column_invisible="parent.has_tracking"/>
                         <field name="available_qty" force_save="1"/>
                         <field name="quantity" force_save="1"/>
-                        <field name="shortage_qty"/>
+                        <field name="shortage_qty" column_invisible="parent.has_tracking"/>
                     </list>
                 </field>
                 <footer>
                     <button name="action_ship" type="object" string="Confirm Shipment" class="btn-primary" confirm="Confirm the actual quantities prepared for shipment?"/>
-                    <button name="action_fill_available" type="object" string="Fill Available Quantities" class="btn-secondary"/>
+                    <button name="action_fill_available" type="object" string="Refresh Lot Suggestions" class="btn-secondary"/>
                     <button special="cancel" string="Cancel"/>
                 </footer>
             </form>

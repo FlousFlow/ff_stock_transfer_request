@@ -21,6 +21,7 @@
         <field name="arch" type="xml">
             <form string="Stock Transfer Request">
                 <header>
+                    <button name="action_print_transfer" type="object" string="Print Transfer" invisible="state == 'draft'"/>
                     <button name="action_submit" type="object" string="Submit Request" class="btn-primary" invisible="not can_submit"/>
                     <button name="action_ship_prepared" type="object" string="Confirm Shipment" class="btn-primary" invisible="not can_ship" confirm="Ship only the quantities entered in the shipment column?"/>
                     <button name="action_fill_prepared_shipment" type="object" string="Fill Available Quantities" invisible="not can_ship"/>
@@ -141,8 +142,8 @@
             <search string="Stock Transfer Requests">
                 <field name="name"/><field name="destination_warehouse_id"/><field name="user_id"/>
                 <filter name="my_requests" string="My Requests" domain="[('user_id', '=', uid)]"/>
-                <filter name="awaiting_ship" string="Awaiting Shipment" domain="[('state', '=', 'submitted')]"/>
-                <filter name="awaiting_receipt" string="Awaiting Receipt" domain="[('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('shipped_by', '!=', uid)]"/>
+                <filter name="awaiting_ship" string="Awaiting Shipment" domain="[('state', '=', 'submitted')] + ([('source_warehouse_id', '=', context.get('ff_assigned_warehouse_id'))] if context.get('ff_assigned_warehouse_id') else [])"/>
+                <filter name="awaiting_receipt" string="Awaiting Receipt" domain="[('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('shipped_by', '!=', uid)] + ([('destination_warehouse_id', '=', context.get('ff_assigned_warehouse_id'))] if context.get('ff_assigned_warehouse_id') else [])"/>
                 <separator/>
                 <filter name="open" string="Open" domain="[('state', 'not in', ('completed', 'declined', 'cancelled'))]"/>
                 <separator/>
@@ -168,4 +169,14 @@
     </record>
     <menuitem id="menu_transfer_request_root" name="Requests" action="action_transfer_request_home" sequence="70" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_receiver,ff_stock_transfer_request.group_transfer_request_manager"/>
     <menuitem id="menu_transfer_request_inventory" name="Requests" parent="stock.menu_stock_warehouse_mgmt" action="action_transfer_request_home" sequence="5" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_receiver,ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="action_transfer_queue_my_requests" model="ir.actions.server"><field name="name">My Requests</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('my_requests')</field></record>
+    <menuitem id="menu_transfer_queue_my_requests" name="My Requests" parent="menu_transfer_request_root" action="action_transfer_queue_my_requests" sequence="10" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="action_transfer_queue_awaiting_ship" model="ir.actions.server"><field name="name">Awaiting Shipment</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_officer'), ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('awaiting_ship')</field></record>
+    <menuitem id="menu_transfer_queue_awaiting_ship" name="Awaiting Shipment" parent="menu_transfer_request_root" action="action_transfer_queue_awaiting_ship" sequence="20" groups="ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="action_transfer_queue_awaiting_receipt" model="ir.actions.server"><field name="name">Awaiting Receipt</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_receiver'), ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('awaiting_receipt')</field></record>
+    <menuitem id="menu_transfer_queue_awaiting_receipt" name="Awaiting Receipt" parent="menu_transfer_request_root" action="action_transfer_queue_awaiting_receipt" sequence="30" groups="ff_stock_transfer_request.group_transfer_request_receiver,ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="action_transfer_queue_discrepancies" model="ir.actions.server"><field name="name">Open Discrepancies</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('discrepancies')</field></record>
+    <menuitem id="menu_transfer_queue_discrepancies" name="Open Discrepancies" parent="menu_transfer_request_root" action="action_transfer_queue_discrepancies" sequence="40" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="action_transfer_queue_all" model="ir.actions.server"><field name="name">All Requests</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_officer'), ref('group_transfer_request_receiver'), ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('all')</field></record>
+    <menuitem id="menu_transfer_queue_all" name="All Requests" parent="menu_transfer_request_root" action="action_transfer_queue_all" sequence="50" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_officer,ff_stock_transfer_request.group_transfer_request_receiver,ff_stock_transfer_request.group_transfer_request_manager"/>
 </odoo>

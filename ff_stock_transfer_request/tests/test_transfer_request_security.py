@@ -444,7 +444,14 @@ class TestStockTransferRequestSecurity(TransactionCase):
             })],
         })
         request.action_submit()
-        shipment = request._ship_quantities({product: 2})
+        request.line_ids.prepared_ship_qty = 2
+        action = request.action_ship_prepared()
+        self.assertEqual(action['res_model'], 'ff.stock.transfer.ship.wizard')
+        wizard = self.env[action['res_model']].with_context(**action['context']).create({})
+        self.assertEqual(sum(wizard.line_ids.mapped('quantity')), 2)
+        self.assertEqual(set(wizard.line_ids.mapped('lot_key')), set(lots.ids))
+        wizard.action_ship()
+        shipment = request.outgoing_picking_ids
         self.assertEqual(set(shipment.move_line_ids.lot_id.ids), set(lots.ids))
         first = request._receive_quantities({product: 1}, 'Second lot not yet received.',
                                             {(product.id, lots[1].id): 1})

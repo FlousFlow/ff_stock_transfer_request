@@ -11,36 +11,56 @@ class StockTransferRequestShipWizard(models.TransientModel):
     request_id = fields.Many2one('ff.stock.transfer.request', string='Request', required=True, readonly=True)
     line_ids = fields.One2many('ff.stock.transfer.ship.wizard.line', 'wizard_id', string='Line')
 
+    has_tracking = fields.Boolean(compute='_compute_has_tracking')
+
+    @api.depends('line_ids.lot_key')
+    def _compute_has_tracking(self):
+        for wizard in self:
+            wizard.has_tracking = any(wizard.line_ids.mapped('lot_key'))
+
     @api.model
     def default_get(self, fields_list):
         values = super().default_get(fields_list)
         request = self.env['ff.stock.transfer.request'].browse(self.env.context.get('default_request_id')).exists()
         if request:
-            request._check_role('ff_stock_transfer_request.group_transfer_request_officer')
-            request._check_warehouse_access('source')
+            request._check_shipment_preparation()
             values['request_id'] = request.id
             shipped = request._done_qty_by_product('ship')
             lines = []
+            Quant = self.env['stock.quant'].sudo().with_company(request.company_id)
+            location = request.sudo().source_warehouse_id.lot_stock_id
             for line in request.line_ids:
                 product = line.product_id
                 requested = max(line.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0), 0.0)
-                available = max(self.env['stock.quant'].sudo()._get_available_quantity(
-                    product, request.sudo().source_warehouse_id.lot_stock_id, allow_negative=False), 0.0)
-                lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
-                                     'requested_qty': requested, 'available_qty': available,
-                                     'quantity': line.prepared_ship_qty}))
+                available = request._source_available_qty(product)
+                qty = line.prepared_ship_qty
+                if product.tracking in ('lot', 'serial') and qty > 0:
+                    lots = Quant._gather(product, location).lot_id
+                    suggestions = {}
+                    for quant, amount in Quant._get_reserve_quantity(product, location, qty):
+                        if quant.lot_id:
+                            suggestions[quant.lot_id.id] = suggestions.get(quant.lot_id.id, 0.0) + amount
+                    for lot in lots:
+                        lot_available = max(Quant._get_available_quantity(product, location, lot_id=lot), 0.0)
+                        if lot_available > 0:
+                            lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
+                                'lot_key': lot.id, 'lot_reference': lot.name, 'requested_qty': qty,
+                                'available_qty': lot_available, 'quantity': suggestions.get(lot.id, 0.0)}))
+                    if not any(item[2]['product_id'] == product.id for item in lines):
+                        raise ValidationError(_('No available lot or serial number was found for the prepared shipment.'))
+                else:
+                    lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
+                        'requested_qty': requested, 'available_qty': available, 'quantity': qty}))
             values['line_ids'] = lines
         return values
 
     def action_fill_available(self):
         self.ensure_one()
-        self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_officer')
-        self.request_id._check_warehouse_access('source')
-        for line in self.line_ids:
-            product = line.product_id
-            available = max(self.env['stock.quant'].sudo()._get_available_quantity(
-                product, self.request_id.sudo().source_warehouse_id.lot_stock_id, allow_negative=False), 0.0)
-            line.write({'available_qty': available, 'quantity': min(line.requested_qty, available)})
+        self.request_id._check_shipment_preparation()
+        # Rebuild native removal-strategy suggestions, never silently increase prepared quantities.
+        defaults = self.with_context(default_request_id=self.request_id.id).default_get(['request_id', 'line_ids'])
+        self.line_ids.unlink()
+        self.write({'line_ids': defaults['line_ids']})
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id,
                 'view_mode': 'form', 'target': 'new', 'name': _('Prepare & Ship')}
 
@@ -48,16 +68,27 @@ class StockTransferRequestShipWizard(models.TransientModel):
         self.ensure_one()
         if not self.line_ids:
             raise ValidationError(_('No shipment lines are available to confirm.'))
-        quantities = {}
+        quantities, lot_quantities, seen = {}, {}, set()
         for line in self.line_ids:
-            if not line.product_id or line.product_id in quantities or line.uom_id != line.product_id.uom_id:
+            product = line.product_id
+            key = (product.id, line.lot_key)
+            if not product or key in seen or line.uom_id != product.uom_id:
                 raise ValidationError(_('Invalid or duplicate transfer product lines.'))
+            seen.add(key)
             if not isfinite(line.quantity) or line.quantity < 0:
                 raise ValidationError(_('Shipment quantities cannot be negative.'))
-            quantities[line.product_id] = line.quantity
+            if line.lot_key:
+                lot_quantities[key] = line.quantity
+            elif product.tracking in ('lot', 'serial') and line.quantity:
+                raise ValidationError(_('Selected lots or serials must match the prepared shipment quantities.'))
+            quantities[product] = quantities.get(product, 0.0) + line.quantity
         if not any(qty > 0 for qty in quantities.values()):
             raise ValidationError(_('Enter at least one positive shipment quantity.'))
-        self.request_id._ship_quantities(quantities)
+        self.request_id._check_shipment_preparation()
+        for line in self.request_id.line_ids:
+            if line.product_id.uom_id.compare(quantities.get(line.product_id, 0.0), line.prepared_ship_qty) != 0:
+                raise ValidationError(_('Selected lots or serials must match the prepared shipment quantities.'))
+        self.request_id._ship_quantities(quantities, lot_quantities)
         return {'type': 'ir.actions.act_window_close'}
 
 
@@ -68,6 +99,8 @@ class StockTransferRequestShipWizardLine(models.TransientModel):
     wizard_id = fields.Many2one('ff.stock.transfer.ship.wizard', required=True, ondelete='cascade')
     product_id = fields.Many2one('product.product', string='Product', required=True, readonly=True)
     uom_id = fields.Many2one('uom.uom', string='UoM', required=True, readonly=True)
+    lot_key = fields.Integer(readonly=True)
+    lot_reference = fields.Char('Lot / Serial Number', readonly=True)
     requested_qty = fields.Float('Requested', readonly=True, digits='Product Unit')
     available_qty = fields.Float('Available', readonly=True, digits='Product Unit')
     quantity = fields.Float('Quantity to Ship', required=True, digits='Product Unit')

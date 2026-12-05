@@ -63,3 +63,7 @@ Assigned source officers see stock-unit requested, unreserved available, editabl
 
 ### Workflow task and notification management (20.0.1.0.25)
 Dedicated automated activities are synchronized by workflow stage, including staffing fallback and overdue review (requested delivery date). Manual To Dos are not touched. Direct notifications are sent to eligible recipients through standard Odoo mail notifications according to their preferences. Shipment preparation is claimed on first edit/fill, released explicitly by its owner or manager. Receipt starts at zero and Receive All is explicit. A completed short shipment can generate one linked draft for its unshipped quantities in stock units. Existing generic legacy To Do activities are retained for administrator review, as they cannot be reliably distinguished from other manual/automated work.
+
+
+### Warehouse queues, lot confirmation and printed transfer statement (20.0.1.0.26)
+Role-based submenu entries open native filtered request lists. The main request remains the only preparation screen; tracked products open a lot confirmation dialog only when needed, using native quant reservation suggestions and requiring exact prepared totals. No reservation is posted until confirmation; stock and selected lots are checked again at validation. A standard QWeb statement is available directly from the request, showing the shipment or receipt stage and stock-unit quantities. Physical printing and browser layout require field verification.

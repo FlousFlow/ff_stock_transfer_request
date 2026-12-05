@@ -379,16 +379,25 @@ class StockTransferRequest(models.Model):
             record.can_stop_reorder = allowed and own and record.reorder_enabled and record.state != 'draft'
 
     @api.model
-    def action_open_requests(self):
+    def action_open_requests(self, queue=None):
         action = self.env['ir.actions.act_window']._for_xml_id('ff_stock_transfer_request.action_transfer_request')
         context = {key: value for key, value in self.env.context.items() if not key.startswith('search_default_')}
         prefix = 'ff_stock_transfer_request.group_transfer_request_'
-        if self._is_manager():
-            context['search_default_open'] = 1
-        else:
-            for role, filter_name in [('user', 'my_requests'), ('officer', 'awaiting_ship'), ('receiver', 'awaiting_receipt')]:
-                if self.env.user.has_group(prefix + role):
-                    context['search_default_' + filter_name] = 1
+        queues = {'my_requests': 'user', 'awaiting_ship': 'officer', 'awaiting_receipt': 'receiver', 'discrepancies': 'manager'}
+        if queue and queue != 'all':
+            if queue not in queues:
+                raise UserError(_('Invalid request queue.'))
+            self._check_role(prefix + queues[queue])
+            context['search_default_' + queue] = 1
+        elif queue != 'all':
+            if self._is_manager():
+                context['search_default_open'] = 1
+            else:
+                for role, filter_name in [('user', 'my_requests'), ('officer', 'awaiting_ship'), ('receiver', 'awaiting_receipt')]:
+                    if self.env.user.has_group(prefix + role):
+                        context['search_default_' + filter_name] = 1
+        if not self._is_manager():
+            context['ff_assigned_warehouse_id'] = self._assigned_warehouse(self.env.user, self.env.company).id
         action['context'] = context
         return action
 
@@ -702,8 +711,10 @@ class StockTransferRequest(models.Model):
             missing = False
             if record.state == 'submitted':
                 officers = record._eligible_transfer_users(record._warehouse_officers())
-                if record.prepared_by and record.prepared_by in officers:
+                if record.prepared_by and record.prepared_by in (officers | managers):
                     officers = record.prepared_by
+                elif record.prepared_by:
+                    record.write({'prepared_by': False, 'prepared_at': False})
                 missing = not officers
                 recipients['ship'] = (officers or managers, _('Prepare and ship the transfer request'))
             elif record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
@@ -915,7 +926,7 @@ class StockTransferRequest(models.Model):
                     lot = self.env['stock.lot'].sudo().browse(lot_id)
                     taken = move._update_reserved_quantity(qty, move.location_id, lot_id=lot, strict=False)
                     if move.product_id.uom_id.compare(taken, qty) != 0:
-                        raise ValidationError(_('The selected lot or serial is not fully available in transit.'))
+                        raise ValidationError(_('The selected lot or serial is no longer fully available.'))
                 move._recompute_state()
                 reserved = defaultdict(float)
                 for ml in move.move_line_ids:
@@ -925,7 +936,7 @@ class StockTransferRequest(models.Model):
                     move.product_id.uom_id.compare(reserved[lot_id], qty) != 0
                     for lot_id, qty in selected.items()
                 ):
-                    raise ValidationError(_('Reserved lots or serials do not match the confirmed receipt.'))
+                    raise ValidationError(_('Reserved lots or serials do not match the confirmed quantities.'))
         return picking
 
     def _source_available_qty(self, product):
@@ -970,6 +981,9 @@ class StockTransferRequest(models.Model):
     def action_ship_prepared(self):
         self._check_shipment_preparation()
         quantities = {line.product_id: line.prepared_ship_qty for line in self.line_ids}
+        if any(qty > 0 and product.tracking in ('lot', 'serial') for product, qty in quantities.items()):
+            self._claim_shipment_preparation()
+            return self.action_prepare_ship()
         self._ship_quantities(quantities)
         return True
 
@@ -997,7 +1011,7 @@ class StockTransferRequest(models.Model):
         if picking.state != 'done' or picking.backorder_ids.filtered(lambda item: item.state != 'cancel'):
             raise UserError(_('The transfer was not validated. Review stock availability and tracking details; no transfer was posted.'))
 
-    def _ship_quantities(self, quantities):
+    def _ship_quantities(self, quantities, lot_quantities=None):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
         self._check_warehouse_access('source')
@@ -1032,7 +1046,21 @@ class StockTransferRequest(models.Model):
                     product=product.display_name,
                     requested=float_repr(qty, precision_digits=6),
                 ))
-        picking = self._prepare_picking('ship', quantities)
+        if lot_quantities is not None:
+            for (product_id, lot_id), qty in lot_quantities.items():
+                product = self.env['product.product'].browse(product_id)
+                lot = self.env['stock.lot'].sudo().browse(lot_id).exists()
+                if (product not in quantities or product.tracking not in ('lot', 'serial')
+                        or not lot or lot.product_id.id != product.id
+                        or lot.company_id not in (self.company_id, self.env['res.company'])
+                        or not isfinite(qty) or qty < 0 or (product.tracking == 'serial' and qty not in (0, 1))):
+                    raise ValidationError(_('Invalid shipment lot or serial quantity.'))
+            for product, qty in quantities.items():
+                if product.tracking in ('lot', 'serial'):
+                    selected = sum(amount for (pid, _lot), amount in lot_quantities.items() if pid == product.id)
+                    if product.uom_id.compare(selected, qty) != 0:
+                        raise ValidationError(_('Selected lots or serials must match the prepared shipment quantities.'))
+        picking = self._prepare_picking('ship', quantities, lot_quantities)
         self._validate_picking(picking)
         self.sudo().write({'shipped_by': self.env.uid, 'shipped_at': fields.Datetime.now()})
         self._refresh_state()
@@ -1391,6 +1419,11 @@ class StockTransferRequest(models.Model):
         self.sudo().write({'reorder_enabled': False, 'next_reorder_date': False})
         self.sudo().message_post(body=_('Automatic reorder was stopped.'), subtype_xmlid='mail.mt_note')
         return True
+
+    def action_print_transfer(self):
+        self.ensure_one()
+        self.check_access('read')
+        return self.env.ref('ff_stock_transfer_request.action_report_transfer_statement').report_action(self)
 
     def action_view_pickings(self):
         self.ensure_one()
