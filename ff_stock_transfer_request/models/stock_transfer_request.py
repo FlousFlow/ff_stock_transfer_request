@@ -310,7 +310,8 @@ class StockTransferRequest(models.Model):
     can_stop_reorder = fields.Boolean(compute='_compute_ui_permissions')
     source_warehouse_id = fields.Many2one('stock.warehouse', string='Source Warehouse', required=True,
                                           default=lambda self: self._default_source_warehouse(),
-                                          readonly=True, tracking=True, check_company=True)
+                                          tracking=True, check_company=True,
+                                          domain="[('company_id', '=', company_id), ('id', '!=', destination_warehouse_id), ('active', '=', True)]")
     destination_warehouse_id = fields.Many2one('stock.warehouse', string='Destination Warehouse', required=True,
                                                default=lambda self: self._default_destination_warehouse(),
                                                tracking=True, check_company=True,
@@ -380,12 +381,11 @@ class StockTransferRequest(models.Model):
     def _allowed_branch_warehouses(self, company):
         if not company or (not self.env.su and company != self.env.company):
             return self.env['stock.warehouse']
-        source = company.sudo().ff_transfer_request_main_warehouse_id
         if self._is_manager():
             return self.env['stock.warehouse'].sudo().search([
-                ('company_id', '=', company.id), ('id', '!=', source.id), ('active', '=', True)])
+                ('company_id', '=', company.id), ('active', '=', True)])
         warehouse = self._assigned_warehouse(self.env.user, company)
-        return warehouse if warehouse != source else self.env['stock.warehouse']
+        return warehouse
 
     @api.depends('company_id')
     @api.depends_context('uid', 'company')
@@ -418,14 +418,13 @@ class StockTransferRequest(models.Model):
             assigned = record._assigned_warehouse(user, record.company_id)
             source = record.sudo().source_warehouse_id
             destination = record.sudo().destination_warehouse_id
-            main = record.company_id.sudo().ff_transfer_request_main_warehouse_id
-            branch_access = operational and bool(assigned) and assigned != main and assigned == destination
+            branch_access = operational and bool(assigned) and assigned == destination
             own = manager or (branch_access and record.user_id == user)
-            can_create = manager or (operational and bool(assigned) and assigned != main and (not record.id or own))
+            can_create = manager or (operational and bool(assigned) and (not record.id or own))
             record.can_edit = allowed and can_create and record.state == 'draft'
             record.can_submit = record.can_edit
             record.can_withdraw = allowed and own and record.state == 'submitted' and record._is_unprepared_for_withdrawal()
-            source_access = allowed and operational and (manager or (assigned and assigned == source and assigned == main))
+            source_access = allowed and operational and (manager or (assigned and assigned == source))
             record.can_ship = source_access and record.state == 'submitted' and (manager or not record.prepared_by or record.prepared_by == user)
             record.can_release_preparation = source_access and record.state == 'submitted' and bool(record.prepared_by) and (manager or record.prepared_by == user)
             record.can_request_remaining = allowed and own and record.state == 'completed' and not record.remaining_request_id and any(line.remaining_to_ship > 0 for line in record.line_ids)
@@ -439,21 +438,20 @@ class StockTransferRequest(models.Model):
     def action_open_requests(self, queue=None):
         self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         action = self.env['ir.actions.act_window']._for_xml_id('ff_stock_transfer_request.action_transfer_request')
-        context = {key: value for key, value in self.env.context.items() if not key.startswith('search_default_')}
+        context = {key: value for key, value in self.env.context.items()
+                   if not key.startswith(('search_default_', 'ff_assigned_warehouse_', 'ff_is_source', 'ff_setup_missing'))}
         manager = self._is_manager()
         assigned = self._assigned_warehouse(self.env.user, self.env.company)
         main = self.env.company.sudo().ff_transfer_request_main_warehouse_id
         is_source = bool(assigned and main and assigned == main)
         if queue == 'warehouse':
-            queue = 'all' if manager else None
+            # Record access already limits operational users to their warehouse.
+            # The history menu must not silently hide completed requests.
+            queue = 'all'
         queues = ('my_requests', 'awaiting_ship', 'awaiting_receipt', 'discrepancies', 'all')
         if queue and queue not in queues:
             raise UserError(_('Invalid request queue.'))
         if queue == 'discrepancies' and not manager:
-            raise AccessError(_('You are not authorized to perform this request operation.'))
-        if not manager and queue in ('my_requests', 'awaiting_receipt') and is_source:
-            raise AccessError(_('You are not authorized to perform this request operation.'))
-        if not manager and queue == 'awaiting_ship' and not is_source:
             raise AccessError(_('You are not authorized to perform this request operation.'))
         if queue and queue != 'all':
             context['search_default_' + queue] = 1
@@ -475,31 +473,35 @@ class StockTransferRequest(models.Model):
                                'message': _('Ask your administrator to assign your default warehouse and configure the main warehouse for this company.'),
                                'type': 'warning', 'sticky': True},
                 }
-            if is_source:
-                # Explicit standard no-create views, not a client-side security boundary.
-                action['views'] = [
-                    (self.env.ref('ff_stock_transfer_request.view_transfer_request_list_no_create').id, 'list'),
-                    (self.env.ref('ff_stock_transfer_request.view_transfer_request_form_no_create').id, 'form'),
-                ]
-                context['create'] = False
         action['context'] = context
         return action
 
     @api.model
     def _default_source_warehouse(self):
-        return self.env.company.ff_transfer_request_main_warehouse_id
+        return self._source_for_destination(self.env.company, self._default_destination_warehouse())
 
     @api.model
     def _default_destination_warehouse(self):
         warehouse = self._assigned_warehouse(self.env.user, self.env.company)
-        return warehouse if warehouse != self._default_source_warehouse() else self.env['stock.warehouse']
+        return warehouse
 
-    @api.onchange('company_id')
+    @api.model
+    def _source_for_destination(self, company, destination):
+        main = company.sudo().ff_transfer_request_main_warehouse_id
+        if main and main.active and main.company_id == company and main != destination:
+            return main
+        return self.env['stock.warehouse'].sudo().search([
+            ('company_id', '=', company.id), ('active', '=', True), ('id', '!=', destination.id)], order='id', limit=1)
+
+    @api.onchange('company_id', 'destination_warehouse_id')
     def _onchange_company_id_warehouse_domain(self):
-        self.source_warehouse_id = self.company_id.sudo().ff_transfer_request_main_warehouse_id
         warehouses = self._allowed_branch_warehouses(self.company_id)
         if self.destination_warehouse_id not in warehouses:
             self.destination_warehouse_id = warehouses if len(warehouses) == 1 else False
+        if (not self.source_warehouse_id or not self.source_warehouse_id.active
+                or self.source_warehouse_id == self.destination_warehouse_id
+                or self.source_warehouse_id.company_id != self.company_id):
+            self.source_warehouse_id = self._source_for_destination(self.company_id, self.destination_warehouse_id)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -546,14 +548,10 @@ class StockTransferRequest(models.Model):
             if not self.env.su and (vals['company_id'] not in self.env.companies.ids or (not self._is_manager() and vals['company_id'] != self.env.company.id)):
                 raise AccessError(_('The request company is not allowed.'))
             company = self.env['res.company'].browse(vals['company_id'])
-            source = self.with_company(company)._default_source_warehouse()
-            if not source:
-                raise UserError(_('Configure the main source warehouse for this company before creating requests.'))
-            vals['source_warehouse_id'] = source.id
             owner = self.env['res.users'].sudo().browse(vals['user_id']).exists()
             assigned = self._assigned_warehouse(owner, company)
             if not self._is_manager():
-                if not assigned or assigned == source:
+                if not assigned:
                     raise UserError(_('Assign a branch warehouse to your user before creating requests.'))
                 if vals.get('destination_warehouse_id') and vals['destination_warehouse_id'] != assigned.id:
                     raise AccessError(_('You can only request stock for your assigned warehouse.'))
@@ -561,8 +559,17 @@ class StockTransferRequest(models.Model):
             elif not vals.get('destination_warehouse_id'):
                 vals['destination_warehouse_id'] = assigned.id
             destination = self.env['stock.warehouse'].sudo().browse(vals.get('destination_warehouse_id')).exists()
-            if not destination or not destination.active or destination.company_id != company or destination == source:
-                raise UserError(_('Select an active branch warehouse different from the main warehouse.'))
+            source = (self.env['stock.warehouse'].sudo().browse(vals['source_warehouse_id']).exists()
+                      if vals.get('source_warehouse_id') else self._source_for_destination(company, destination))
+            if not destination or not destination.active or destination.company_id != company:
+                raise UserError(_('You can only request stock for your assigned warehouse.'))
+            if not source or not source.active:
+                raise ValidationError(_('Select an active source warehouse.'))
+            if source == destination:
+                raise ValidationError(_('Source and destination warehouses must be different.'))
+            if source.company_id != company:
+                raise ValidationError(_('Both warehouses must belong to the request company.'))
+            vals['source_warehouse_id'] = source.id
         records = super().create(vals_list)
         for record in records:
             record._check_warehouse_access('requester')
@@ -593,7 +600,7 @@ class StockTransferRequest(models.Model):
                 raise AccessError(_('Workflow and warehouse fields can only be changed by the request actions.'))
             return super().write(vals)
         if not self.env.su:
-            allowed = {'line_ids', 'requested_delivery_date', 'reorder_enabled', 'reorder_interval_days', 'destination_warehouse_id'}
+            allowed = {'line_ids', 'requested_delivery_date', 'reorder_enabled', 'reorder_interval_days', 'destination_warehouse_id', 'source_warehouse_id'}
             if set(vals) - allowed:
                 raise AccessError(_('Workflow and warehouse fields can only be changed by the request actions.'))
             self.check_access('write')
@@ -609,11 +616,16 @@ class StockTransferRequest(models.Model):
                     destination = self.env['stock.warehouse'].sudo().browse(vals['destination_warehouse_id']).exists()
                     if not destination or destination not in record._allowed_branch_warehouses(record.company_id):
                         raise AccessError(_('You can only request stock for your assigned warehouse.'))
-        if 'source_warehouse_id' in vals:
+        if {'source_warehouse_id', 'destination_warehouse_id'} & set(vals):
             for record in self:
-                expected = record.company_id.ff_transfer_request_main_warehouse_id
-                if vals['source_warehouse_id'] != expected.id:
-                    raise AccessError(_('The source warehouse is controlled by the configured main warehouse.'))
+                if record.state != 'draft':
+                    raise UserError(_('Only draft requests can be edited.'))
+                source = self.env['stock.warehouse'].sudo().browse(vals.get('source_warehouse_id', record.source_warehouse_id.id)).exists()
+                destination = self.env['stock.warehouse'].sudo().browse(vals.get('destination_warehouse_id', record.destination_warehouse_id.id)).exists()
+                if not source or not destination or not source.active or not destination.active or source == destination:
+                    raise ValidationError(_('Source and destination warehouses must be different.'))
+                if source.company_id != record.company_id or destination.company_id != record.company_id:
+                    raise ValidationError(_('Both warehouses must belong to the request company.'))
         return super().write(vals)
 
     def _check_draft_edit(self):
@@ -762,11 +774,10 @@ class StockTransferRequest(models.Model):
             raise AccessError(_('Switch to the request company before performing this operation.'))
         self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         assigned = self._assigned_warehouse(self.env.user, self.company_id)
-        main = self.company_id.sudo().ff_transfer_request_main_warehouse_id
         if role in ('requester', 'receiver', 'destination'):
-            permitted = assigned and assigned != main and assigned == self.destination_warehouse_id
+            permitted = assigned and assigned == self.destination_warehouse_id
         else:
-            permitted = assigned and assigned == main and assigned == self.source_warehouse_id
+            permitted = assigned and assigned == self.source_warehouse_id
         if permitted:
             return True
         raise AccessError(_('You are not authorized to operate this warehouse.'))
@@ -947,8 +958,7 @@ class StockTransferRequest(models.Model):
     def _warehouse_role_users(self, warehouse, role):
         self.ensure_one()
         group = self.env.ref('ff_stock_transfer_request.group_transfer_request_user')
-        main = self.company_id.sudo().ff_transfer_request_main_warehouse_id
-        if not warehouse or (role == 'officer' and warehouse != main) or (role == 'receiver' and warehouse == main):
+        if not warehouse or not warehouse.active:
             return self.env['res.users']
         users = self.env['res.users'].sudo().with_company(self.company_id).search([
             ('active', '=', True), ('company_ids', 'in', [self.company_id.id]),
@@ -1016,13 +1026,14 @@ class StockTransferRequest(models.Model):
         if self.state != 'draft':
             raise UserError(_('Only draft requests can be submitted.'))
         if not self.destination_warehouse_id.active:
-            raise UserError(_('Select an active branch warehouse different from the main warehouse.'))
+            raise UserError(_('Select an active destination warehouse.'))
+        self._check_warehouses()
         self._check_warehouse_access('requester')
         self._check_lines()
         if self.reorder_enabled and self.reorder_interval_days <= 0:
             raise ValidationError(_('The automatic reorder interval must be greater than zero.'))
-        if not self.source_warehouse_id:
-            raise UserError(_('Configure a main source warehouse in Inventory settings.'))
+        if not self.source_warehouse_id or not self.source_warehouse_id.active:
+            raise UserError(_('Select an active source warehouse.'))
 
     def action_submit(self):
         for record in self.sorted('id'):

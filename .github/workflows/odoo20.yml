@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_UPGRADE: '1'
+
 jobs:
   static:
     runs-on: "ff-flousflow-ff-stock-transfer-request"
@@ -62,8 +66,24 @@ jobs:
           set -euo pipefail
           test -d "$ODOO_SOURCE/.git"
           test "$(git -C "$ODOO_SOURCE" remote get-url origin)" = "https://github.com/odoo/odoo.git"
-          git -C "$ODOO_SOURCE" fetch --quiet --depth=1 origin 20.0
-          odoo_ref="$(git -C "$ODOO_SOURCE" rev-parse FETCH_HEAD)"
+          # Use the existing local 20.0 commit without a network fetch in CI.
+          # Never use an unrelated HEAD or FETCH_HEAD from another branch.
+          export GIT_NO_LAZY_FETCH=1
+          odoo_ref=""
+          for ref in refs/remotes/origin/20.0 refs/heads/20.0; do
+            if candidate="$(git -C "$ODOO_SOURCE" rev-parse --verify "$ref^{commit}" 2>/dev/null)"; then
+              odoo_ref="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$odoo_ref" ]]; then
+            echo "::error::No cached Odoo 20.0 commit found. Update the local Odoo cache separately."
+            exit 1
+          fi
+          echo "Using cached Odoo 20.0 commit: $odoo_ref"
+          for core_path in addons odoo odoo-bin requirements.txt; do
+            git -C "$ODOO_SOURCE" cat-file -e "$odoo_ref:$core_path"
+          done
           mkdir -p "$GITHUB_WORKSPACE/odoo-core"
           git -C "$ODOO_SOURCE" archive --format=tar "$odoo_ref" -- addons odoo odoo-bin requirements.txt | tar -xf - -C "$GITHUB_WORKSPACE/odoo-core"
           echo "Odoo core commit: $odoo_ref" >> "$GITHUB_STEP_SUMMARY"
@@ -81,23 +101,46 @@ jobs:
           ln -sf "$python_bin/pip3.12" "$shim/pip"
           ln -sf "$python_bin/pip3.12" "$shim/pip3"
           echo "$shim" >> "$GITHUB_PATH"
-      - name: Install native dependencies for macOS
+      - name: Configure installed native dependencies for macOS
+        timeout-minutes: 2
         run: |
-          brew install openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi pkgconf
-          path="$(brew --prefix postgresql@17)/bin:$(brew --prefix libpq)/bin:$(brew --prefix gettext)/bin"
-          echo "$path" >> "$GITHUB_PATH"
+          set -euo pipefail
+          # Use the Apple Silicon runner's installed libraries directly.
+          # Do not invoke Homebrew package discovery or upgrade in this step.
+          opt=/opt/homebrew/opt
+          test -x "$opt/postgresql@17/bin/pg_config"
+          test -x "$opt/gettext/bin/msgfmt"
+          printf '%s\n' "$opt/postgresql@17/bin" "$opt/gettext/bin" >> "$GITHUB_PATH"
+          if [[ -x "$opt/libpq/bin/pg_config" ]]; then
+            echo "$opt/libpq/bin" >> "$GITHUB_PATH"
+          fi
+          if [[ -d "$opt/pkgconf/bin" ]]; then
+            echo "$opt/pkgconf/bin" >> "$GITHUB_PATH"
+          fi
           cppflags=""; ldflags=""; pkg_config_path=""
           for formula in openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi; do
-            prefix="$(brew --prefix "$formula")"
-            cppflags="$cppflags -I$prefix/include"
-            ldflags="$ldflags -L$prefix/lib"
-            pkg_config_path="$pkg_config_path:$prefix/lib/pkgconfig"
+            prefix="$opt/$formula"
+            if [[ -d "$prefix" ]]; then
+              echo "Using installed $formula at $prefix"
+              cppflags="$cppflags -I$prefix/include"
+              ldflags="$ldflags -L$prefix/lib"
+              pkg_config_path="${pkg_config_path:+$pkg_config_path:}$prefix/lib/pkgconfig"
+            else
+              echo "::notice::Optional build library $formula not present; pip will verify actual requirements."
+            fi
           done
           echo "CPPFLAGS=$cppflags" >> "$GITHUB_ENV"
           echo "LDFLAGS=$ldflags" >> "$GITHUB_ENV"
           echo "PKG_CONFIG_PATH=$pkg_config_path" >> "$GITHUB_ENV"
-      - name: Install Odoo requirements
-        run: python -m pip install -r odoo-core/requirements.txt
+      - name: Install Odoo requirements in an isolated Python environment
+        run: |
+          set -euo pipefail
+          venv="$RUNNER_TEMP/ff-odoo-venv-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --disable-pip-version-check --timeout 30 --retries 3 -r odoo-core/requirements.txt
+          "$venv/bin/python" -m pip check
+          echo "$venv/bin" >> "$GITHUB_PATH"
+          echo "FF_ODOO_VENV=$venv" >> "$GITHUB_ENV"
       - name: Install addon and execute its tests on a fresh database
         run: |
           python odoo-core/odoo-bin -d ff_transfer_ci --db_host=127.0.0.1 --db_port="$PGPORT" --db_user=odoo --db_password=odoo_test --addons-path="$GITHUB_WORKSPACE/odoo-core/odoo/addons,$GITHUB_WORKSPACE/odoo-core/addons,$GITHUB_WORKSPACE" -i ff_stock_transfer_request --test-enable --test-tags /ff_stock_transfer_request --stop-after-init --without-demo=all --http-port=8070 --logfile="$RUNNER_TEMP/odoo-test.log" || { cat "$RUNNER_TEMP/odoo-test.log"; exit 1; }
@@ -133,3 +176,6 @@ jobs:
             rm -rf "$PGDATA"
           fi
           rm -f "$RUNNER_TEMP/ff-pg-password"
+          if [[ -n "${FF_ODOO_VENV:-}" && "$FF_ODOO_VENV" == "$RUNNER_TEMP"/ff-odoo-venv-* ]]; then
+            rm -rf "$FF_ODOO_VENV"
+          fi

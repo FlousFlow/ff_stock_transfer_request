@@ -7,7 +7,7 @@
                 <field name="state" widget="badge"/><field name="fulfillment_rate"/><field name="completion_days"/>
                 <field name="overdue_count"/><field name="in_transit_count" optional="show"/>
                 <field name="receipt_rate" optional="hide"/><field name="preparation_days" optional="hide"/>
-                <field name="source_warehouse_id" optional="hide"/><field name="user_id" optional="hide"/>
+                <field name="source_warehouse_id" optional="show"/><field name="user_id" optional="hide"/>
                 <field name="shipped_by" optional="hide"/><field name="received_by" optional="hide"/>
                 <field name="requested_delivery_date" optional="hide"/><field name="discrepancy_count" optional="hide"/>
                 <button name="action_open_request" type="object" icon="fa-external-link" string="Open Request"/>
@@ -48,7 +48,7 @@
                 <filter name="short_shipment" string="Short Shipment Requests" domain="[('short_shipment_count','=',1)]"/>
                 <filter name="completed" string="Completed Requests" domain="[('completed_count','=',1)]"/>
                 <group>
-                    <filter name="group_branch" string="Branch Warehouse" context="{'group_by':'destination_warehouse_id'}"/>
+                    <filter name="group_branch" string="Destination Warehouse" context="{'group_by':'destination_warehouse_id'}"/>
                     <filter name="group_source" string="Source Warehouse" context="{'group_by':'source_warehouse_id'}"/>
                     <filter name="group_status" string="Status" context="{'group_by':'state'}"/>
                     <filter name="group_month" string="Request Month" context="{'group_by':'request_date:month'}"/>
