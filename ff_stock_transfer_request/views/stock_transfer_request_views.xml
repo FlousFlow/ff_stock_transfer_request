@@ -67,7 +67,7 @@
                     <group>
                         <group>
                             <field name="company_id" readonly="id != False" groups="base.group_multi_company"/>
-                            <field name="destination_warehouse_id" string="Destination Warehouse" required="1" readonly="not can_edit or warehouse_locked" force_save="1" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="destination_warehouse_id" string="Destination Warehouse" required="1" readonly="not can_edit" force_save="1" options="{'no_create': True, 'no_open': True}"/>
                             <field name="source_warehouse_id" readonly="not can_edit" options="{'no_create': True, 'no_open': True}"/>
                         </group>
                         <group>
