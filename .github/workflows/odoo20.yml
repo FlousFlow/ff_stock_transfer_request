@@ -55,18 +55,18 @@ jobs:
           echo "PGDATA=$pg_data" >> "$GITHUB_ENV"
           echo "PGPORT=$pg_port" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: odoo/odoo
-          ref: '20.0'
-          path: odoo-core
-          persist-credentials: false
-          sparse-checkout: |
-            addons
-            odoo
-            odoo-bin
-            requirements.txt
-          sparse-checkout-cone-mode: true
+      - name: Prepare Odoo 20 core source from the local Git cache
+        env:
+          ODOO_SOURCE: /Users/mohamedgamal/Desktop/odoo20
+        run: |
+          set -euo pipefail
+          test -d "$ODOO_SOURCE/.git"
+          test "$(git -C "$ODOO_SOURCE" remote get-url origin)" = "https://github.com/odoo/odoo.git"
+          git -C "$ODOO_SOURCE" fetch --quiet --depth=1 origin 20.0
+          odoo_ref="$(git -C "$ODOO_SOURCE" rev-parse FETCH_HEAD)"
+          mkdir -p "$GITHUB_WORKSPACE/odoo-core"
+          git -C "$ODOO_SOURCE" archive --format=tar "$odoo_ref" -- addons odoo odoo-bin requirements.txt | tar -xf - -C "$GITHUB_WORKSPACE/odoo-core"
+          echo "Odoo core commit: $odoo_ref" >> "$GITHUB_STEP_SUMMARY"
       - name: Use Homebrew Python 3.12
         run: |
           set -euo pipefail
