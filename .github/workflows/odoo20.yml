@@ -14,9 +14,20 @@ jobs:
     runs-on: "ff-flousflow-ff-stock-transfer-request"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Use Homebrew Python 3.12
+        run: |
+          set -euo pipefail
+          brew list --versions python@3.12 >/dev/null 2>&1 || brew install python@3.12
+          python_bin="$(brew --prefix python@3.12)/bin"
+          test -x "$python_bin/python3.12"
+          "$python_bin/python3.12" -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
+          shim="$RUNNER_TEMP/ff-python312/bin"
+          mkdir -p "$shim"
+          ln -sf "$python_bin/python3.12" "$shim/python"
+          ln -sf "$python_bin/python3.12" "$shim/python3"
+          ln -sf "$python_bin/pip3.12" "$shim/pip"
+          ln -sf "$python_bin/pip3.12" "$shim/pip3"
+          echo "$shim" >> "$GITHUB_PATH"
       - run: python scripts/check_addon.py
       - name: Install gettext tools
         run: |
@@ -50,9 +61,20 @@ jobs:
           ref: '20.0'
           path: odoo-core
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Use Homebrew Python 3.12
+        run: |
+          set -euo pipefail
+          brew list --versions python@3.12 >/dev/null 2>&1 || brew install python@3.12
+          python_bin="$(brew --prefix python@3.12)/bin"
+          test -x "$python_bin/python3.12"
+          "$python_bin/python3.12" -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
+          shim="$RUNNER_TEMP/ff-python312/bin"
+          mkdir -p "$shim"
+          ln -sf "$python_bin/python3.12" "$shim/python"
+          ln -sf "$python_bin/python3.12" "$shim/python3"
+          ln -sf "$python_bin/pip3.12" "$shim/pip"
+          ln -sf "$python_bin/pip3.12" "$shim/pip3"
+          echo "$shim" >> "$GITHUB_PATH"
       - name: Install native dependencies for macOS
         run: |
           brew install openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi pkgconf
