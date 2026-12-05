@@ -61,6 +61,12 @@ jobs:
           ref: '20.0'
           path: odoo-core
           persist-credentials: false
+          sparse-checkout: |
+            addons
+            odoo
+            odoo-bin
+            requirements.txt
+          sparse-checkout-cone-mode: true
       - name: Use Homebrew Python 3.12
         run: |
           set -euo pipefail
