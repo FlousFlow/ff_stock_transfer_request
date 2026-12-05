@@ -133,6 +133,79 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(self.env['stock.quant']._get_available_quantity(product, branch.lot_stock_id), 3)
         self.assertFalse(request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_receive']))
 
+    def test_branch_to_branch_and_branch_to_main_stock_and_permissions(self):
+        company = self.env.company
+        Warehouse = self.env['stock.warehouse']
+        main = Warehouse.search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = main
+        first = Warehouse.create({'name': 'Direction First', 'code': 'DFA', 'company_id': company.id})
+        second = Warehouse.create({'name': 'Direction Second', 'code': 'DFB', 'company_id': company.id})
+
+        def make_user(login, warehouse):
+            user = self.env['res.users'].create({
+                'name': login, 'login': login, 'company_id': company.id,
+                'company_ids': [Command.set([company.id])],
+                'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                    self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id])],
+            })
+            user.with_company(company).property_warehouse_id = warehouse
+            return user
+
+        sender = make_user('direction-sender', first)
+        receiver = make_user('direction-receiver', second)
+        main_user = make_user('direction-main', main)
+        product = self.env['product.product'].create({'name': 'Direction Test Product', 'is_storable': True})
+        Quant = self.env['stock.quant']
+        Quant._update_available_quantity(product, first.lot_stock_id, 10)
+        Request = self.env['ff.stock.transfer.request']
+        ship_type = 'ff_stock_transfer_request.activity_transfer_ship'
+        receive_type = 'ff_stock_transfer_request.activity_transfer_receive'
+
+        for destination, requester, outsider in [(second, receiver, main_user), (main, main_user, receiver)]:
+            with self.subTest(destination=destination.name):
+                initial_source = Quant._get_available_quantity(product, first.lot_stock_id)
+                initial_dest = Quant._get_available_quantity(product, destination.lot_stock_id)
+                request = Request.with_user(requester).create({
+                    'source_warehouse_id': first.id,
+                    'line_ids': [Command.create({'product_id': product.id,
+                        'uom_id': product.uom_id.id, 'requested_qty': 3})],
+                })
+                self.assertEqual(request.destination_warehouse_id, destination)
+                self.assertEqual(request.source_warehouse_id, first)
+                self.assertFalse(request.with_user(sender).has_access('read'))
+                request.action_submit()
+                self.assertTrue(request.with_user(sender).can_ship)
+                self.assertFalse(request.can_ship)
+                self.assertFalse(request.with_user(outsider).has_access('read'))
+                self.assertIn(sender, request.sudo().activity_search([ship_type]).user_id)
+                with self.assertRaises((AccessError, UserError)), self.env.cr.savepoint():
+                    request.write({'source_warehouse_id': outsider.with_company(company).property_warehouse_id.id})
+                with self.assertRaises(AccessError), self.env.cr.savepoint():
+                    request._ship_quantities({product: 3})
+                request.with_user(sender)._ship_quantities({product: 3})
+                self.assertEqual(request.state, 'awaiting_receipt')
+                self.assertEqual(request.shipped_by, sender)
+                self.assertEqual(Quant._get_available_quantity(product, first.lot_stock_id), initial_source - 3)
+                self.assertEqual(Quant._get_available_quantity(product, destination.lot_stock_id), initial_dest)
+                self.assertTrue(request.can_receive)
+                self.assertFalse(request.with_user(sender).can_receive)
+                self.assertIn(requester, request.sudo().activity_search([receive_type]).user_id)
+                action = request.action_confirm_receipt()
+                Wizard = self.env[action['res_model']].with_user(requester).with_context(**action['context'])
+                wizard = Form(Wizard, view='ff_stock_transfer_request.view_transfer_receive_wizard_form').save()
+                wizard.action_fill_receipt()
+                wizard.action_receive()
+                self.assertEqual(request.state, 'completed')
+                self.assertEqual(request.received_by, requester)
+                self.assertEqual(request.pending_receipt_qty, 0)
+                self.assertEqual(Quant._get_available_quantity(product, destination.lot_stock_id), initial_dest + 3)
+                self.assertEqual(request.sudo().outgoing_picking_ids.location_id, first.lot_stock_id)
+                self.assertEqual(request.sudo().incoming_picking_ids.location_dest_id, destination.lot_stock_id)
+                self.assertFalse(request.sudo().activity_search([receive_type]))
+                reorder = Request.browse(request.action_reorder()['res_id'])
+                self.assertEqual(reorder.source_warehouse_id, first)
+                self.assertEqual(reorder.destination_warehouse_id, destination)
+
     def test_duplicate_warning_and_withdraw_before_preparation(self):
         company = self.env.company
         main = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
@@ -765,7 +838,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(result['res_model'], Request._name)
         self.assertEqual(result['view_mode'], 'form')
         draft = Request.with_user(employee).browse(result['res_id'])
-        self.assertEqual(Request.search_count([]), before + 2)
+        self.assertEqual(Request.search_count([]), before + 1)
         self.assertEqual(draft.state, 'draft')
         self.assertTrue(draft.can_edit)
         self.assertEqual(draft.user_id, employee)
@@ -794,7 +867,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         archived.active = False
         with self.assertRaisesRegex(UserError, 'Archived products'):
             archived_row.action_create_transfer_request()
-        self.assertEqual(Request.search_count([]), before + 1)
+        self.assertEqual(Request.search_count([]), before + 2)
         manager_result = rows.with_user(manager).action_create_transfer_request()
         manager_draft = Request.with_user(manager).browse(manager_result['res_id'])
         self.assertEqual(manager_draft.destination_warehouse_id, branch)
