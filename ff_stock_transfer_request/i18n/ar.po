@@ -2542,3 +2542,87 @@ msgstr "المطلوب مني"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
 msgid "Next Step"
 msgstr "الإجراء التالي"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/mail_activity.py:0
+msgid "Open the transfer request and complete the required operation. Workflow tasks are managed automatically."
+msgstr "افتح طلب التحويل ونفذ الإجراء المطلوب. تتم إدارة مهام التحويل تلقائيًا."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Request %s is closed. Some originally requested quantities were not shipped."
+msgstr "تم إغلاق الطلب %s، وبعض الكميات المطلوبة أصلًا لم تُشحن."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "No warehouse shipper assigned: assign staff or prepare %s (%s)"
+msgstr "لا يوجد مسؤول شحن معين: عين موظفًا أو جهز %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Prepare shipment %s (%s)"
+msgstr "جهز شحنة %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "No branch receiver assigned: assign staff or receive %s (%s)"
+msgstr "لا يوجد مسؤول استلام معين: عين موظفًا أو استلم %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Confirm remaining receipt %s (%s)"
+msgstr "أكد استلام المتبقي %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Receive partial shipment %s (%s)"
+msgstr "استلم الشحنة الجزئية %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Receive shipment %s (%s)"
+msgstr "استلم الشحنة %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Review receipt difference %s (%s)"
+msgstr "راجع فرق الاستلام %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Assign eligible warehouse staff for %s (%s)"
+msgstr "عين موظف مخزن مؤهلًا للطلب %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Review overdue request %s (%s)"
+msgstr "راجع الطلب المتأخر %s (%s)"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Review draft reorder %s (%s)"
+msgstr "راجع مسودة إعادة الطلب %s (%s)"

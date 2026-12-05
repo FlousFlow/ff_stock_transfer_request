@@ -198,6 +198,19 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(set(request.sudo().activity_search([ship_type]).user_id.ids), {officer.id, second_officer.id})
         request._sync_transfer_activities()
         self.assertEqual(len(request.sudo().activity_search([ship_type])), 2)
+        automated = request.sudo().activity_search([ship_type]).filtered(lambda a: a.user_id == officer)
+        with self.assertRaisesRegex(UserError, 'Workflow tasks are managed automatically'):
+            automated.with_user(officer).action_feedback()
+        with self.assertRaises(UserError):
+            automated.with_user(officer).unlink()
+        with self.assertRaises(UserError):
+            automated.with_user(officer).write({'date_deadline': fields.Date.today()})
+        manual = request.sudo().activity_schedule('mail.mail_activity_data_todo', user_id=officer.id, automated=False)
+        manual.with_user(officer).action_feedback()
+        second_officer.with_company(company).property_warehouse_id = foreign_warehouse
+        self.assertEqual(request.sudo().activity_search([ship_type]).user_id, officer)
+        second_officer.with_company(company).property_warehouse_id = source
+        self.assertEqual(set(request.sudo().activity_search([ship_type]).user_id.ids), {officer.id, second_officer.id})
         self.assertFalse(request.with_user(requester).can_ship)
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(officer).run()
         self.assertEqual(action['context']['search_default_my_work'], 1)
@@ -279,7 +292,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertFalse(receipt_wizard.discrepancy_reason)
         self.assertFalse(request.sudo().activity_search([ship_type]))
         self.assertEqual(set(request.sudo().activity_search([receive_type]).user_id.ids), {receiver.id, requester.id})
-        self.assertTrue(self.env['mail.message'].sudo().search_count([('model', '=', request._name), ('res_id', '=', request.id), ('partner_ids', 'in', [requester.partner_id.id]), ('message_type', '=', 'user_notification')]))
+        self.assertTrue(all('Receive partial shipment' in a.summary for a in request.sudo().activity_search([receive_type])))
+        self.assertFalse(self.env['mail.message'].sudo().search_count([
+            ('model', '=', request._name), ('res_id', '=', request.id), ('partner_ids', 'in', [requester.partner_id.id]),
+            ('message_type', '=', 'user_notification'), ('subject', '=', 'Stock transfer shipped')]))
         self.assertTrue(request.has_discrepancy)
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == receiver))
 
@@ -294,6 +310,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.total_received_qty, 2)
         self.assertEqual(request.pending_receipt_qty, 1)
         self.assertEqual(request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_discrepancy']).user_id, manager)
+        self.assertTrue(all('Confirm remaining receipt' in a.summary for a in request.sudo().activity_search([receive_type])))
         self.assertTrue(request.has_discrepancy)
         self.assertEqual(request.receipt_discrepancy_reason, 'One unit was missing at the branch.')
         request.with_user(requester)._receive_quantities({product: 1})

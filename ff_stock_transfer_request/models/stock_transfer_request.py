@@ -7,6 +7,7 @@ _logger = logging.getLogger(__name__)
 from odoo import Command, api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools.float_utils import float_compare, float_is_zero, float_repr
+from .mail_activity import WORKFLOW_KINDS
 
 
 def _check_assignment_editor(env):
@@ -17,15 +18,56 @@ def _check_assignment_editor(env):
 class ResUsers(models.Model):
     _inherit = 'res.users'
 
+    def _transfer_notification_companies(self):
+        return self.sudo().with_context(active_test=False).filtered(
+            lambda user: user.has_group('ff_stock_transfer_request.group_transfer_request_user')
+            or user.has_group('ff_stock_transfer_request.group_transfer_request_manager')).company_ids
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        users = super().create(vals_list)
+        if self.env.registry.ready:
+            companies = users._transfer_notification_companies()
+            if companies:
+                self.env['ff.stock.transfer.request']._sync_transfer_assignment_changes(companies.ids)
+        return users
+
     def write(self, vals):
         if 'property_warehouse_id' in vals and not self.env.su:
             roles = ('user', 'manager')
             if (any(self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_' + role) for role in roles)
                     and not self.env.user.has_group('base.group_erp_manager')):
                 raise AccessError(_('Only an administrator can change the assigned warehouse.'))
+        watched = bool({'property_warehouse_id', 'group_ids', 'company_ids', 'company_id', 'active', 'lang', 'role'}.intersection(vals))
+        ready = self.env.registry.ready and watched
+        companies = self._transfer_notification_companies() if ready else self.env['res.company']
         result = super().write(vals)
         if 'property_warehouse_id' in vals:
             self.env.transaction.invalidate_access_cache()
+        if ready:
+            companies |= self._transfer_notification_companies()
+            if companies:
+                self.env['ff.stock.transfer.request']._sync_transfer_assignment_changes(companies.ids)
+        return result
+
+
+class ResGroups(models.Model):
+    _inherit = 'res.groups'
+
+    def _transfer_related_groups(self):
+        groups = self.env['res.groups']
+        for role in ('user', 'manager'):
+            group = self.env.ref('ff_stock_transfer_request.group_transfer_request_' + role, raise_if_not_found=False)
+            if group:
+                groups |= group
+        return bool(groups & (self.sudo() | self.sudo().all_implied_ids))
+
+    def write(self, vals):
+        watched = self.env.registry.ready and bool({'user_ids', 'all_user_ids', 'implied_ids'}.intersection(vals))
+        related = watched and self._transfer_related_groups()
+        result = super().write(vals)
+        if watched and (related or self._transfer_related_groups()):
+            self.env['ff.stock.transfer.request']._sync_transfer_assignment_changes()
         return result
 
 
@@ -198,6 +240,10 @@ class StockPicking(models.Model):
         result = super().button_validate()
         if self.filtered(lambda picking: picking.state == 'done') and requests:
             requests._refresh_state()
+            # Workflow stock validations are already synchronized after their actor
+            # and timestamps are set. Native manager returns need their own sync.
+            native_returns = self.filtered(lambda picking: picking.state == 'done' and picking.transfer_request_stage == 'return')
+            native_returns.sudo().transfer_request_id._sync_transfer_activities()
         return result
 
 
@@ -731,75 +777,162 @@ class StockTransferRequest(models.Model):
             ('all_group_ids', 'in', [group.id])])
         return self._eligible_transfer_users(users)
 
-    def _notify_transfer(self, users, subject, body):
+    def _notify_transfer(self, users, event, reason=None):
+        """Localized informational messages, separate from actionable activities."""
         self.ensure_one()
         recipients = self._eligible_transfer_users(users).filtered(lambda user: user.id != self.env.uid)
-        if recipients:
-            self.sudo().message_notify(subject=subject, body=body, partner_ids=recipients.partner_id.ids)
+        for user in recipients:
+            record = self.sudo().with_context(lang=user.lang or self.env.lang)
+            tr = record.env._
+            if event == 'declined':
+                subject = tr('Stock transfer request declined')
+                body = tr('Request %s was declined. Reason: %s', record.name, reason or '')
+            elif event == 'shipped':
+                subject = tr('Stock transfer shipped')
+                body = (tr('Request %s was shipped. Some requested quantities were not shipped; check the request details.', record.name)
+                        if record.has_unshipped_qty else tr('Request %s was shipped in full. Awaiting branch receipt.', record.name))
+            elif event == 'discrepancy':
+                subject = tr('Stock transfer receipt discrepancy')
+                body = tr('Request %s has a receipt discrepancy. Reason: %s', record.name, reason or '')
+            elif event == 'completed':
+                subject = tr('Stock transfer completed')
+                body = (tr('Request %s is closed. Some originally requested quantities were not shipped.', record.name)
+                        if record.has_unshipped_qty else tr('Request %s has been received and closed.', record.name))
+            elif event == 'settled':
+                subject = tr('Stock transfer discrepancy settled')
+                body = tr('A settlement was recorded for request %s. Review the remaining balance and status.', record.name)
+            elif event == 'cancelled':
+                subject = tr('Stock transfer cancelled')
+                body = tr('Request %s was cancelled.', record.name)
+            else:
+                raise ValueError('Unknown transfer notification event')
+            record.message_notify(subject=subject, body=body, partner_ids=user.partner_id.ids)
 
     def _workflow_activity(self, kind):
         return 'ff_stock_transfer_request.activity_transfer_' + kind
 
+    def _workflow_activity_summary(self, kind, user, fallback=False):
+        self.ensure_one()
+        record = self.with_context(lang=user.lang or self.env.lang)
+        tr = record.env._
+        branch = record.destination_warehouse_id.display_name
+        if kind == 'ship':
+            if fallback:
+                return tr('No warehouse shipper assigned: assign staff or prepare %s (%s)', record.name, branch)
+            return tr('Prepare shipment %s (%s)', record.name, branch)
+        if kind == 'receive':
+            if fallback:
+                return tr('No branch receiver assigned: assign staff or receive %s (%s)', record.name, branch)
+            if record.state == 'receipt_discrepancy':
+                return tr('Confirm remaining receipt %s (%s)', record.name, branch)
+            if record.has_unshipped_qty:
+                return tr('Receive partial shipment %s (%s)', record.name, branch)
+            return tr('Receive shipment %s (%s)', record.name, branch)
+        if kind == 'discrepancy':
+            return tr('Review receipt difference %s (%s)', record.name, branch)
+        if kind == 'staffing':
+            return tr('Assign eligible warehouse staff for %s (%s)', record.name, branch)
+        if kind == 'overdue':
+            return tr('Review overdue request %s (%s)', record.name, branch)
+        return tr('Review draft reorder %s (%s)', record.name, branch)
+
     def _sync_transfer_activities(self):
-        """Manage only this addon's automated activities, never manual To Dos."""
-        for record in self.sudo():
+        """Reconcile dedicated activities, without touching manual activities."""
+        for record in self.sudo().with_context(active_test=True, mail_activity_automation_skip=False):
             managers = record._transfer_managers()
             recipients = {}
-            missing = False
+            fallback = set()
             if record.state == 'submitted':
                 officers = record._eligible_transfer_users(record._warehouse_officers())
                 if record.prepared_by and record.prepared_by in (officers | managers):
                     officers = record.prepared_by
                 elif record.prepared_by:
                     record.write({'prepared_by': False, 'prepared_at': False})
-                missing = not officers
-                recipients['ship'] = (officers or managers, _('Prepare and ship the transfer request'))
+                recipients['ship'] = officers or managers
+                if not officers:
+                    fallback.add('ship')
             elif record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
                 receivers = record._eligible_transfer_users(record._warehouse_role_users(record.destination_warehouse_id, 'receiver'))
                 receivers = receivers.filtered(lambda user: user != record.shipped_by)
-                missing = not receivers
-                recipients['receive'] = (receivers or managers.filtered(lambda user: user != record.shipped_by), _('Confirm the quantities physically received'))
                 if record.state == 'receipt_discrepancy':
-                    recipients['discrepancy'] = (managers, _('Review the open receipt discrepancy'))
+                    recipients['discrepancy'] = managers
+                    # Managers already have a discrepancy review; don't give them a duplicate receipt task.
+                    recipients['receive'] = receivers
+                else:
+                    eligible_managers = managers.filtered(lambda user: user != record.shipped_by)
+                    recipients['receive'] = receivers or eligible_managers
+                    if not receivers:
+                        fallback.add('receive')
+                        # The shipper cannot receive, even if a manager.
+                        if not eligible_managers:
+                            recipients['staffing'] = managers
             elif record.state == 'draft' and record.reorder_parent_id:
-                recipients['reorder'] = (record._eligible_transfer_users(record.user_id), _('Review the automatically generated draft request'))
-            if missing:
-                recipients['staffing'] = (managers, _('Assign an eligible warehouse employee to avoid a blocked transfer'))
+                owners = record._eligible_transfer_users(record.user_id)
+                recipients['reorder'] = owners or managers
             today = fields.Date.context_today(record)
             if record.state in ('submitted', 'awaiting_receipt', 'partially_received', 'receipt_discrepancy') and record.requested_delivery_date and record.requested_delivery_date < today:
-                recipients['overdue'] = (managers, _('Review the overdue stock transfer request'))
-            for kind in ('ship', 'receive', 'discrepancy', 'staffing', 'overdue', 'reorder'):
+                recipients['overdue'] = managers
+            for kind in WORKFLOW_KINDS:
                 xmlid = record._workflow_activity(kind)
                 activities = record.activity_search([xmlid])
-                users, summary = recipients.get(kind, (record.env['res.users'], False))
-                if not summary:
+                users = recipients.get(kind, record.env['res.users'])
+                if kind not in recipients:
                     if activities:
                         activities.action_feedback(feedback=_('Transfer workflow stage ended.'))
                     continue
                 stale = activities.filtered(lambda a: a.user_id not in users)
                 active = activities - stale
                 stale.unlink()
-                seen = set()
+                by_user = {}
                 for activity in active:
-                    if activity.user_id.id in seen:
+                    if activity.user_id.id in by_user:
                         activity.unlink()
                     else:
-                        seen.add(activity.user_id.id)
-                for user in users.filtered(lambda u: u.id not in seen):
-                    record.activity_schedule(act_type_xmlid=xmlid, user_id=user.id,
-                        summary=summary, note=_('Open request %s to review the next action.', record.name),
-                        date_deadline=record.requested_delivery_date or today)
+                        by_user[activity.user_id.id] = activity
+                for user in users:
+                    localized = record.with_context(lang=user.lang or record.env.lang, tz=user.tz or 'UTC')
+                    summary = localized._workflow_activity_summary(kind, user, kind in fallback)
+                    note = localized.env._('Open request %s to review the next action.', record.name)
+                    activity = by_user.get(user.id)
+                    if activity:
+                        updates = {}
+                        if activity.summary != summary:
+                            updates['summary'] = summary
+                        # Retain original deadlines when no requested delivery date exists.
+                        if record.requested_delivery_date and activity.date_deadline != record.requested_delivery_date:
+                            updates['date_deadline'] = record.requested_delivery_date
+                        if updates:
+                            activity.write(updates)
+                    else:
+                        localized.activity_schedule(act_type_xmlid=xmlid, user_id=user.id,
+                            summary=summary, note=note,
+                            date_deadline=record.requested_delivery_date or fields.Date.context_today(localized))
 
     @api.model
-    def _cron_sync_transfer_activities(self):
-        requests = self.sudo().search([('state', 'in', ('submitted', 'awaiting_receipt', 'partially_received', 'receipt_discrepancy'))])
-        for record in requests:
+    def _sync_transfer_assignment_changes(self, company_ids=None):
+        """Repair open workflow and any orphaned/stale dedicated active activities."""
+        model = self.sudo().with_context(active_test=True)
+        if not all(model.env.ref(model._workflow_activity(kind), raise_if_not_found=False) for kind in WORKFLOW_KINDS):
+            return
+        types = model.env['mail.activity']._transfer_workflow_type_ids()
+        stale_ids = model.env['mail.activity'].search([
+            ('res_model', '=', self._name), ('automated', '=', True), ('activity_type_id', 'in', types),
+        ]).mapped('res_id')
+        domain = ['|', '|', ('state', 'in', ('submitted', 'awaiting_receipt', 'partially_received', 'receipt_discrepancy')),
+                  '&', ('state', '=', 'draft'), ('reorder_parent_id', '!=', False), ('id', 'in', stale_ids)]
+        if company_ids is not None:
+            domain.append(('company_id', 'in', company_ids))
+        for record in model.search(domain, order='id'):
             try:
                 with self.env.cr.savepoint():
                     record._lock_request()
                     record._sync_transfer_activities()
             except Exception:
                 _logger.exception('Transfer activity synchronization failed for %s', record.id)
+
+    @api.model
+    def _cron_sync_transfer_activities(self):
+        self._sync_transfer_assignment_changes()
 
     @api.depends('state', 'source_warehouse_id', 'destination_warehouse_id', 'shipped_by')
     def _compute_staffing_warning(self):
@@ -880,8 +1013,7 @@ class StockTransferRequest(models.Model):
         self.sudo().write({'state': 'declined', 'decline_reason': reason})
         self.sudo().message_post(body=_('Request declined. Reason: %s', reason), subtype_xmlid='mail.mt_note')
         self._sync_transfer_activities()
-        self._notify_transfer(self.user_id, _('Stock transfer request declined'),
-                              _('Request %s was declined. Reason: %s', self.name, reason))
+        self._notify_transfer(self.user_id, 'declined', reason)
         return True
 
     def action_open_decline_wizard(self):
@@ -1106,10 +1238,9 @@ class StockTransferRequest(models.Model):
         self._refresh_state()
         self.sudo().message_post(body=_('Stock shipment %s was validated.', picking.name), subtype_xmlid='mail.mt_note')
         self._sync_transfer_activities()
-        self._notify_transfer(self.user_id, _('Stock transfer shipped'),
-            _('Request %s was shipped. Some requested quantities were not shipped; check the request details.', self.name)
-            if any(line.remaining_to_ship > 0 for line in self.line_ids)
-            else _('Request %s was shipped in full. Awaiting branch receipt.', self.name))
+        # The native activity already notifies its assignees, including partial shipment status.
+        receipt_users = self.sudo().activity_search([self._workflow_activity('receive')]).user_id
+        self._notify_transfer(self.user_id - receipt_users, 'shipped')
         return picking
 
     def action_confirm_receipt(self):
@@ -1197,11 +1328,9 @@ class StockTransferRequest(models.Model):
         self.sudo().message_post(body=body, subtype_xmlid='mail.mt_note')
         self._sync_transfer_activities()
         if self.state == 'receipt_discrepancy':
-            self._notify_transfer(self.user_id | self.shipped_by,
-                _('Stock transfer receipt discrepancy'), _('Request %s has a receipt discrepancy. Reason: %s', self.name, discrepancy_reason))
+            self._notify_transfer(self.user_id | self.shipped_by, 'discrepancy', discrepancy_reason)
         else:
-            self._notify_transfer(self.user_id | self.shipped_by,
-                _('Stock transfer completed'), _('Request %s has been received and closed.', self.name))
+            self._notify_transfer(self.user_id | self.shipped_by, 'completed')
         return picking
 
     def action_open_settlement(self):
@@ -1264,8 +1393,7 @@ class StockTransferRequest(models.Model):
                    reason=reason), subtype_xmlid='mail.mt_note')
         self._refresh_state()
         self._sync_transfer_activities()
-        self._notify_transfer(self.user_id | self.shipped_by | self.received_by,
-            _('Stock transfer discrepancy settled'), _('A settlement was recorded for request %s. Review the remaining balance and status.', self.name))
+        self._notify_transfer(self.user_id | self.shipped_by | self.received_by, 'settled')
         return True
 
     def _post_transit_loss(self, quantities, lot_quantities):
@@ -1346,7 +1474,7 @@ class StockTransferRequest(models.Model):
             record.sudo().write({'state': 'cancelled'})
             record.sudo().message_post(body=_('Request cancelled by an authorized manager.'), subtype_xmlid='mail.mt_note')
             record._sync_transfer_activities()
-            record._notify_transfer(record.user_id | record._warehouse_officers(), _('Stock transfer cancelled'), _('Request %s was cancelled.', record.name))
+            record._notify_transfer(record.user_id | record._warehouse_officers(), 'cancelled')
         return True
 
     def _open_transfer_form(self):
