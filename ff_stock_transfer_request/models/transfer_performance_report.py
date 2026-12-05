@@ -11,7 +11,7 @@ class TransferPerformanceReport(models.Model):
     request_id = fields.Many2one('ff.stock.transfer.request', readonly=True)
     company_id = fields.Many2one('res.company', readonly=True)
     source_warehouse_id = fields.Many2one('stock.warehouse', string='Source Warehouse', readonly=True)
-    destination_warehouse_id = fields.Many2one('stock.warehouse', string='Branch Warehouse', readonly=True)
+    destination_warehouse_id = fields.Many2one('stock.warehouse', string='Destination Warehouse', readonly=True)
     user_id = fields.Many2one('res.users', string='Requesting User', readonly=True)
     shipped_by = fields.Many2one('res.users', string='Shipped By', readonly=True)
     received_by = fields.Many2one('res.users', string='Received By', readonly=True)
