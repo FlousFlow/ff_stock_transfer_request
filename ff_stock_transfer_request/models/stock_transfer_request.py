@@ -352,7 +352,7 @@ class StockTransferRequest(models.Model):
     @api.model
     def action_open_requests(self):
         action = self.env['ir.actions.act_window']._for_xml_id('ff_stock_transfer_request.action_transfer_request')
-        context = dict(self.env.context)
+        context = {key: value for key, value in self.env.context.items() if not key.startswith('search_default_')}
         prefix = 'ff_stock_transfer_request.group_transfer_request_'
         if self._is_manager():
             context['search_default_open'] = 1
@@ -1224,7 +1224,8 @@ class StockTransferRequestLine(models.Model):
     company_id = fields.Many2one(related='request_id.company_id', store=True)
     product_id = fields.Many2one('product.product', string='Product', required=True, check_company=True,
                                  domain="[('is_storable', '=', True), ('active', '=', True)]")
-    uom_id = fields.Many2one('uom.uom', string='Product UoM', required=True)
+    allowed_uom_ids = fields.Many2many('uom.uom', compute='_compute_allowed_uom_ids')
+    uom_id = fields.Many2one('uom.uom', string='Product UoM', required=True, domain="[('id', 'in', allowed_uom_ids)]")
     requested_qty = fields.Float('Requested Quantity', required=True, digits='Product Unit')
     stock_uom_id = fields.Many2one(related='product_id.uom_id', string='Stock UoM', readonly=True)
     shipped_qty = fields.Float('Shipped Quantity', compute='_compute_quantities', store=False, digits='Product Unit')
@@ -1279,6 +1280,11 @@ class StockTransferRequestLine(models.Model):
                     if vals.get('request_id'):
                         self.env['ff.stock.transfer.request'].browse(vals['request_id'])._check_draft_edit()
         return super().write(vals)
+
+    @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids', 'product_id.extra_uom_ids')
+    def _compute_allowed_uom_ids(self):
+        for line in self:
+            line.allowed_uom_ids = line.product_id._get_available_uoms() if line.product_id else self.env['uom.uom']
 
     @api.onchange('product_id')
     def _onchange_product_id(self):

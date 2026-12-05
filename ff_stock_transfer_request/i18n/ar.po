@@ -34,6 +34,7 @@ msgstr "طلبات تحويل المخزون"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_request_root
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_request_inventory
 msgid "Requests"
 msgstr "الطلبات"
 
@@ -1788,3 +1789,9 @@ msgstr "العجز"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__difference_qty
 msgid "Remaining"
 msgstr "المتبقي"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Requested Unit"
+msgstr "وحدة الطلب"

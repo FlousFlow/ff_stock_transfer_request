@@ -66,6 +66,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.with_user(user).allowed_pos_ids.ids, [pos.id])
         self.assertEqual(self.env['ff.stock.transfer.request'].with_user(user).default_get(['company_id', 'pos_config_id'])['pos_config_id'], pos.id)
         self.assertTrue(request.with_user(user).can_edit)
+        action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(user).run()
+        self.assertEqual(action['context']['search_default_my_requests'], 1)
+        self.assertIn(product.uom_id, request.line_ids.allowed_uom_ids)
         other_pos = self._create_pos(destination, "Unauthorized Transfer Test POS")
         with self.assertRaises(AccessError):
             request.with_user(user).write({'pos_config_id': other_pos.id})
@@ -187,6 +190,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == officer))
         self.assertTrue(request.with_user(officer).can_ship)
         self.assertFalse(request.with_user(requester).can_ship)
+        action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(officer).run()
+        self.assertEqual(action['context']['search_default_awaiting_ship'], 1)
         ship_defaults = self.env['ff.stock.transfer.ship.wizard'].with_user(officer).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])
         self.assertEqual(ship_defaults['line_ids'][0][2]['available_qty'], 10)
         self.assertEqual(ship_defaults['line_ids'][0][2]['requested_qty'], 5)
@@ -203,6 +208,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.state, 'awaiting_receipt')
         self.assertEqual(request.total_shipped_qty, 3)
         self.assertEqual(request.pending_ship_qty, 2)
+        self.assertTrue(request.with_user(receiver).can_receive)
+        receipt_defaults = self.env['ff.stock.transfer.receive.wizard'].with_user(receiver).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])
+        self.assertEqual(receipt_defaults['line_ids'][0][2]['expected_qty'], 3)
         self.assertTrue(request.has_discrepancy)
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == receiver))
 
