@@ -177,6 +177,25 @@
     <menuitem id="menu_transfer_queue_awaiting_receipt" name="Awaiting Receipt" parent="menu_transfer_request_root" action="action_transfer_queue_awaiting_receipt" sequence="30" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
     <record id="action_transfer_queue_discrepancies" model="ir.actions.server"><field name="name">Open Discrepancies</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('discrepancies')</field></record>
     <menuitem id="menu_transfer_queue_discrepancies" name="Open Discrepancies" parent="menu_transfer_request_root" action="action_transfer_queue_discrepancies" sequence="40" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
-    <record id="action_transfer_queue_all" model="ir.actions.server"><field name="name">All Requests</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('all')</field></record>
-    <menuitem id="menu_transfer_queue_all" name="Warehouse Requests" parent="menu_transfer_request_root" action="action_transfer_request_home" sequence="50" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="action_transfer_queue_all" model="ir.actions.server"><field name="name">All Requests</field><field name="model_id" ref="model_ff_stock_transfer_request"/><field name="state">code</field><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/><field name="code">action = model.action_open_requests('warehouse')</field></record>
+    <menuitem id="menu_transfer_queue_all" name="Warehouse Requests" parent="menu_transfer_request_root" action="action_transfer_queue_all" sequence="50" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="view_transfer_request_list_no_create" model="ir.ui.view">
+        <field name="name">ff.stock.transfer.request.list.no.create</field>
+        <field name="model">ff.stock.transfer.request</field>
+        <field name="inherit_id" ref="view_transfer_request_list"/><field name="mode">primary</field><field name="priority">99</field>
+        <field name="arch" type="xml"><xpath expr="//list" position="attributes"><attribute name="create">0</attribute></xpath></field>
+    </record>
+    <record id="view_transfer_request_form_no_create" model="ir.ui.view">
+        <field name="name">ff.stock.transfer.request.form.no.create</field>
+        <field name="model">ff.stock.transfer.request</field>
+        <field name="inherit_id" ref="view_transfer_request_form"/><field name="mode">primary</field><field name="priority">99</field>
+        <field name="arch" type="xml"><xpath expr="//form" position="attributes"><attribute name="create">0</attribute></xpath></field>
+    </record>
+    <record id="menu_transfer_request_root" model="ir.ui.menu"><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/></record>
+    <record id="menu_transfer_request_inventory" model="ir.ui.menu"><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/></record>
+    <record id="menu_transfer_queue_all" model="ir.ui.menu"><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/></record>
+    <record id="menu_transfer_queue_my_requests" model="ir.ui.menu"><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_manager')])]"/></record>
+    <record id="menu_transfer_queue_awaiting_ship" model="ir.ui.menu"><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_manager')])]"/></record>
+    <record id="menu_transfer_queue_awaiting_receipt" model="ir.ui.menu"><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_manager')])]"/></record>
+    <record id="menu_transfer_queue_discrepancies" model="ir.ui.menu"><field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_manager')])]"/></record>
 </odoo>

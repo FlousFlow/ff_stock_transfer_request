@@ -75,3 +75,6 @@ Manager-only native Pivot, Graph and List under Requests. Live SQL view, one row
 
 ### Unified warehouse permissions (20.0.1.0.29)
 Two visible roles: User and Manager. The standard per-company Default Warehouse determines operational responsibility: the configured main warehouse prepares/ships; branch users create and receive. Drafts are private to their creator and manager, while submitted requests are shared among users of the relevant warehouses. Shipment/receipt separation and manager-only discrepancy settlement remain enforced on the server. No native stock menus are hidden. Legacy officer/receiver group IDs remain hidden compatibility aliases implying User; upgrade migrates direct memberships to User without altering warehouse assignments or unrelated groups. The shared Warehouse Requests menu opens a warehouse-appropriate default queue; manager retains specialized menus and reporting. Historical requests whose original source is no longer the configured main warehouse require manager intervention.
+
+
+Version 20.0.1.0.30 explicitly resets module menu group membership during upgrade and supplies standard no-create views for main warehouse and unassigned users. Draft and shipment line input is restricted to the permitted fields. The migration also includes archived users. It does not change native stock group membership.

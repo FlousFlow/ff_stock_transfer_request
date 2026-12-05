@@ -173,11 +173,20 @@ class TestStockTransferRequestSecurity(TransactionCase):
             })],
         })
         self.assertIn(officer, request._warehouse_officers())
+        foreign_warehouse = self.env['stock.warehouse'].create({'name': 'Foreign Branch', 'code': 'FBR', 'company_id': company.id})
+        foreign_user = make_user('Foreign Branch User', 'foreign-branch-transfer-user', ['ff_stock_transfer_request.group_transfer_request_user'])
+        foreign_user.with_company(company).property_warehouse_id = foreign_warehouse
         self.assertFalse(request.with_user(officer).has_access('read'))
         self.assertFalse(request.with_user(receiver).has_access('read'))
+        self.assertFalse(request.with_user(foreign_user).has_access('read'))
+        self.assertFalse(request.line_ids.with_user(receiver).has_access('read'))
         request.with_user(requester).action_submit()
         self.assertTrue(request.with_user(receiver).has_access('read'))
         self.assertTrue(request.with_user(officer).has_access('read'))
+        self.assertFalse(request.with_user(foreign_user).has_access('read'))
+        self.assertFalse(request.line_ids.with_user(foreign_user).has_access('read'))
+        with self.assertRaises(AccessError):
+            request.line_ids.with_user(receiver).write({'company_id': company.id})
         with self.assertRaises((AccessError, UserError)):
             request.with_user(receiver).write({'requested_delivery_date': False})
 
@@ -191,6 +200,12 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertFalse(request.with_user(requester).can_ship)
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(officer).run()
         self.assertEqual(action['context']['search_default_awaiting_ship'], 1)
+        self.assertEqual(action['views'][0][0], self.env.ref('ff_stock_transfer_request.view_transfer_request_list_no_create').id)
+        branch_action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(requester).run()
+        self.assertNotIn('search_default_awaiting_ship', branch_action['context'])
+        self.assertNotEqual(branch_action['context'].get('create'), False)
+        with self.assertRaises((AccessError, UserError)):
+            self.env[request._name].with_user(officer).create({'destination_warehouse_id': destination.id})
         ship_defaults = self.env['ff.stock.transfer.ship.wizard'].with_user(officer).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])
         self.assertEqual(ship_defaults['line_ids'][0][2]['available_qty'], 10)
         self.assertEqual(ship_defaults['line_ids'][0][2]['requested_qty'], 5)
@@ -239,6 +254,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
             self.env['ff.stock.transfer.performance.report'].with_user(requester).search([])
         self.assertTrue(request.with_user(receiver).can_receive)
         self.assertTrue(request.with_user(requester).can_receive)
+        self.assertFalse(request.with_user(foreign_user).has_access('read'))
+        with self.assertRaises(AccessError):
+            request.with_user(foreign_user).action_confirm_receipt()
         self.assertFalse(request.with_user(officer).can_receive)
         with self.assertRaises(AccessError):
             request.with_user(officer).action_confirm_receipt()

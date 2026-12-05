@@ -366,6 +366,8 @@ class StockTransferRequest(models.Model):
         assigned = self._assigned_warehouse(self.env.user, self.env.company)
         main = self.env.company.sudo().ff_transfer_request_main_warehouse_id
         is_source = bool(assigned and main and assigned == main)
+        if queue == 'warehouse':
+            queue = 'all' if manager else None
         queues = ('my_requests', 'awaiting_ship', 'awaiting_receipt', 'discrepancies', 'all')
         if queue and queue not in queues:
             raise UserError(_('Invalid request queue.'))
@@ -384,8 +386,12 @@ class StockTransferRequest(models.Model):
                 context['search_default_awaiting_ship'] = 1
         if not manager:
             context['ff_assigned_warehouse_id'] = assigned.id
-            # These are UX settings only. The server ACL remains authoritative.
             if not assigned or is_source:
+                # Explicit standard no-create views, not a client-side security boundary.
+                action['views'] = [
+                    (self.env.ref('ff_stock_transfer_request.view_transfer_request_list_no_create').id, 'list'),
+                    (self.env.ref('ff_stock_transfer_request.view_transfer_request_form_no_create').id, 'form'),
+                ]
                 context['create'] = False
         action['context'] = context
         return action
@@ -1470,7 +1476,10 @@ class StockTransferRequestLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            if not self.env.su and set(vals) - {'request_id', 'product_id', 'uom_id', 'requested_qty'}:
+                raise AccessError(_('Only draft request details can be supplied when creating a request.'))
             vals['prepared_ship_qty'] = 0.0
+            vals.setdefault('request_id', self.env.context.get('default_request_id'))
         for request in self.env['ff.stock.transfer.request'].browse(
             sorted({vals['request_id'] for vals in vals_list if vals.get('request_id')})
         ):
@@ -1494,6 +1503,8 @@ class StockTransferRequestLine(models.Model):
                 raise ValidationError(_('A product can only appear once on a transfer request.'))
 
     def write(self, vals):
+        if not self.env.su and set(vals) - {'request_id', 'product_id', 'uom_id', 'requested_qty', 'prepared_ship_qty'}:
+            raise AccessError(_('Workflow and warehouse fields can only be changed by the request actions.'))
         if 'prepared_ship_qty' in vals and not self.env.su:
             if set(vals) - {'prepared_ship_qty'}:
                 raise AccessError(_('Only shipment quantities can be edited during preparation.'))
