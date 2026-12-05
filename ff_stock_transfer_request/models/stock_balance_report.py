@@ -79,7 +79,7 @@ class StockBalanceReport(models.Model):
         main = company.sudo().ff_transfer_request_main_warehouse_id
         if not main:
             raise UserError(self.env._('Configure the main source warehouse for this company before creating requests.'))
-        if warehouse == main or not warehouse.active:
+        if not warehouse.active:
             raise UserError(self.env._('Select an active branch warehouse different from the main warehouse.'))
         if warehouse not in Request._allowed_branch_warehouses(company):
             raise AccessError(self.env._('You can only request stock for your assigned warehouse.'))
