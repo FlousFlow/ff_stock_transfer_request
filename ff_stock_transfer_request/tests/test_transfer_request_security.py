@@ -800,7 +800,21 @@ class TestStockTransferRequestSecurity(TransactionCase):
             'name': 'Settlement Destination', 'code': 'STD', 'company_id': company.id,
         })
         pos = self._assign_warehouse(destination, 'Settlement POS')
-        product = self.env['product.product'].create({'name': 'Settlement Product', 'is_storable': True})
+        Account = self.env['account.account'].with_company(company)
+        loss_account = Account.create({'name': 'Transfer Loss Test', 'code': 'FFLOSS01', 'account_type': 'expense'})
+        stock_account = Account.create({'name': 'Transfer Stock Test', 'code': 'FFSTOCK01', 'account_type': 'asset_current'})
+        journal = self.env['account.journal'].with_company(company).create({
+            'name': 'Transfer Stock Journal', 'code': 'FFST', 'type': 'general', 'company_id': company.id,
+        })
+        company.write({'account_stock_valuation_id': stock_account.id, 'account_stock_journal_id': journal.id})
+        category = self.env['product.category'].create({'name': 'Settlement Test Category'})
+        category.with_company(company).write({
+            'property_valuation': 'real_time', 'property_cost_method': 'standard',
+            'property_stock_valuation_account_id': stock_account.id,
+        })
+        product = self.env['product.product'].create({
+            'name': 'Settlement Product', 'is_storable': True, 'categ_id': category.id, 'standard_price': 10,
+        })
         self.env['stock.quant']._update_available_quantity(product, source.lot_stock_id, 5)
         request = self.env['ff.stock.transfer.request'].sudo().create({
             'company_id': company.id, 'destination_warehouse_id': pos.id,
@@ -823,12 +837,38 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.line_ids.settled_return_qty, 1)
         self.assertEqual(request.pending_receipt_qty, 2)
         self.assertEqual(balances.search(domain).in_transit_qty, 2)
-        request._settle_discrepancy({product: 2}, {}, 'loss', 'Approved shortage after investigation.')
+        with self.assertRaisesRegex(ValidationError, 'Configure an active transfer loss expense account'), self.env.cr.savepoint():
+            request._settle_discrepancy({product: 2}, {}, 'loss', 'Missing account.')
+        self.assertEqual(request.pending_receipt_qty, 2)
+        company.ff_transfer_loss_account_id = loss_account
+        settlement_action = request.action_open_settlement()
+        self.assertEqual(settlement_action['views'][0][0], self.env.ref('ff_stock_transfer_request.view_transfer_settlement_wizard_form').id)
+        Wizard = self.env[settlement_action['res_model']].with_context(**settlement_action['context'])
+        self.assertEqual(set(k for k, _label in Wizard._fields['resolution'].selection), {'return', 'loss'})
+        wizard = Form(Wizard, view='ff_stock_transfer_request.view_transfer_settlement_wizard_form').save()
+        self.assertEqual(wizard.resolution, 'return')
+        wizard.resolution = 'loss'
+        wizard.discrepancy_reason = 'Approved shortage after investigation.'
+        wizard.line_ids.quantity = 2
+        wizard.action_receive()
         self.assertEqual(request.line_ids.settled_loss_qty, 2)
         self.assertEqual(request.pending_receipt_qty, 0)
         self.assertEqual(request.state, 'completed')
         self.assertTrue(request.loss_move_ids.is_scrap)
         self.assertEqual(request.loss_move_ids.state, 'done')
+        loss = request.loss_move_ids
+        self.assertEqual(loss.location_dest_id.valuation_account_id, loss_account)
+        self.assertEqual(loss.account_move_id.state, 'posted')
+        self.assertEqual(sum(loss.account_move_id.line_ids.filtered(lambda l: l.account_id == loss_account).mapped('balance')), 20)
+        self.assertEqual(sum(loss.account_move_id.line_ids.filtered(lambda l: l.account_id == stock_account).mapped('balance')), -20)
+        self.assertEqual(loss.value, -20)
+        old_location = loss.location_dest_id
+        second_account = Account.create({'name': 'New Transfer Loss Test', 'code': 'FFLOSS02', 'account_type': 'expense'})
+        company.ff_transfer_loss_account_id = second_account
+        new_location = company._ff_get_loss_location()
+        self.assertNotEqual(old_location, new_location)
+        self.assertEqual(old_location.valuation_account_id, loss_account)
+        self.assertEqual(new_location.valuation_account_id, second_account)
         self.assertEqual(balances.search(domain).in_transit_qty, 0)
         self.assertEqual(balances.search(domain).on_hand_qty, 2)
         self.assertEqual(balances.search([('warehouse_id', '=', source.id), ('product_id', '=', product.id)]).on_hand_qty, 1)

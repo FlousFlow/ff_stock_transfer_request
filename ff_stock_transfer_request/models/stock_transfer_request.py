@@ -1255,7 +1255,8 @@ class StockTransferRequest(models.Model):
         return {
             'type': 'ir.actions.act_window', 'name': _('Confirm Receipt'),
             'res_model': 'ff.stock.transfer.receive.wizard', 'view_mode': 'form',
-            'target': 'new', 'context': {'default_request_id': self.id},
+            'target': 'new', 'views': [(self.env.ref('ff_stock_transfer_request.view_transfer_receive_wizard_form').id, 'form')],
+            'context': {'default_request_id': self.id},
         }
 
     def _check_receipt_separation(self):
@@ -1345,6 +1346,7 @@ class StockTransferRequest(models.Model):
             'type': 'ir.actions.act_window', 'name': _('Settle Receipt Discrepancy'),
             'res_model': 'ff.stock.transfer.receive.wizard', 'view_mode': 'form',
             'target': 'new',
+            'views': [(self.env.ref('ff_stock_transfer_request.view_transfer_settlement_wizard_form').id, 'form')],
             'context': {'default_request_id': self.id, 'default_resolution': 'return', 'default_settlement_mode': True},
         }
 
@@ -1402,9 +1404,15 @@ class StockTransferRequest(models.Model):
         self.ensure_one()
         company = self.company_id
         source = self._transit_location()
-        destination = company.sudo().scrap_location_id
-        if not destination or destination.usage != 'inventory' or destination.company_id not in (company, self.env['res.company']):
-            raise UserError(_('Configure a valid company inventory loss location.'))
+        destination = company._ff_get_loss_location()
+        loss_account = destination.valuation_account_id
+        for product in quantities:
+            product = product.sudo().with_company(company)
+            valuation_account = product._get_product_accounts()['stock_valuation']
+            if not valuation_account or not valuation_account.active or valuation_account == loss_account:
+                raise ValidationError(self.env._('Configure a valid stock valuation account different from the transfer loss account.'))
+            if product.valuation == 'real_time' and not company.sudo().account_stock_journal_id:
+                raise ValidationError(self.env._('Configure the stock journal before recording a perpetual transfer loss.'))
         Move = self.env['stock.move'].sudo().with_company(company)
         for product, qty in quantities.items():
             move = Move.create({
@@ -1442,6 +1450,11 @@ class StockTransferRequest(models.Model):
             move.action_scrap()
             if move.state != 'done':
                 raise ValidationError(_('The inventory loss was not validated. No stock was posted.'))
+            # The native stock_account engine creates the journal entry at its
+            # normal valuation timing. Do not create a duplicate manual entry.
+            if (move.product_id.valuation == 'real_time' and not move.company_currency_id.is_zero(move.value)
+                    and (not move.account_move_id or move.account_move_id.state != 'posted')):
+                raise ValidationError(self.env._('The transfer loss accounting entry was not posted. Check inventory valuation settings.'))
 
     def _refresh_state(self):
         for record in self.sudo():

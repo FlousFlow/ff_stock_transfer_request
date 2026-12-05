@@ -16,8 +16,52 @@ class ResCompany(models.Model):
         help='Optional transit location. If empty, the company internal transit location is used.',
     )
 
+    ff_transfer_loss_account_id = fields.Many2one(
+        'account.account', string='Transfer Loss Account', check_company=True, ondelete='restrict',
+        domain="[('active', '=', True), ('company_ids', 'in', [id]), ('account_type', 'in', ['expense', 'expense_other', 'expense_direct_cost'])]",
+        help='Expense account for approved losses during warehouse transfers.',
+    )
+    ff_transfer_loss_location_id = fields.Many2one(
+        'stock.location', string='Transfer Loss Location', readonly=True, copy=False, check_company=True,
+    )
+
+    def _ff_check_loss_account(self):
+        self.ensure_one()
+        account = self.sudo().ff_transfer_loss_account_id
+        if (not account or not account.active or self not in account.company_ids
+                or account.account_type not in ('expense', 'expense_other', 'expense_direct_cost')):
+            raise ValidationError(self.env._('Configure an active transfer loss expense account for this company.'))
+        return account
+
+    @api.constrains('ff_transfer_loss_account_id')
+    def _ff_validate_loss_account(self):
+        for company in self.filtered('ff_transfer_loss_account_id'):
+            company._ff_check_loss_account()
+
+    def _ff_get_loss_location(self):
+        """Use a dedicated native valuation location; never rewrite historical accounts."""
+        self.ensure_one()
+        company = self.sudo().with_company(self)
+        # Serialize creation and account changes across concurrent settlements.
+        self.env.cr.execute('SELECT id FROM res_company WHERE id = %s FOR UPDATE', [company.id])
+        company.invalidate_recordset(['ff_transfer_loss_account_id', 'ff_transfer_loss_location_id'])
+        account = company._ff_check_loss_account()
+        location = company.ff_transfer_loss_location_id
+        if (not location or not location.active or location.company_id != company
+                or location.usage != 'inventory' or location.valuation_account_id != account):
+            location = self.env['stock.location'].sudo().with_company(company).create({
+                'name': self.env._('Transfer Loss') + ' - ' + account.code,
+                'usage': 'inventory',
+                'company_id': company.id,
+                'valuation_account_id': account.id,
+            })
+            company.ff_transfer_loss_location_id = location
+        return location
+
     def write(self, vals):
-        keys = {'ff_transfer_request_main_warehouse_id', 'ff_transfer_request_transit_location_id'}
+        keys = {'ff_transfer_request_main_warehouse_id', 'ff_transfer_request_transit_location_id', 'ff_transfer_loss_account_id'}
+        if 'ff_transfer_loss_location_id' in vals and not self.env.su:
+            raise AccessError(self.env._('The transfer loss location is managed automatically.'))
         if keys.intersection(vals) and not self.env.su:
             if not self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_manager'):
                 raise AccessError(_('Only transfer request managers can change transfer assignments.'))
@@ -58,4 +102,11 @@ class ResConfigSettings(models.TransientModel):
         readonly=False,
         domain="[('usage', '=', 'transit'), '|', ('company_id', '=', company_id), ('company_id', '=', False)]",
         help='Optional transit location. If empty, the company internal transit location is used.',
+    )
+
+    ff_loss_account_id = fields.Many2one(
+        'account.account', string='Transfer Loss Account',
+        related='company_id.ff_transfer_loss_account_id', readonly=False,
+        domain="[('active', '=', True), ('company_ids', 'in', [company_id]), ('account_type', 'in', ['expense', 'expense_other', 'expense_direct_cost'])]",
+        help='Expense account for approved losses during warehouse transfers.',
     )

@@ -1051,7 +1051,7 @@ msgstr "كمية تشغيلة أو رقم مسلسل غير صالحة للشح�
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: model:ir.model.fields.selection,name:ff_stock_transfer_request.selection__ff_stock_transfer_receive_wizard__resolution__loss
 msgid "Inventory Loss"
-msgstr "عجز المخزون"
+msgstr "إثبات فاقد مخزني"
 
 #. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__message_is_follower
@@ -2367,6 +2367,7 @@ msgstr "تسوية الفرق"
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_settlement_wizard_form
 msgid "Settle Receipt Discrepancy"
 msgstr "تسوية فرق الاستلام"
 
@@ -3381,3 +3382,67 @@ msgstr "بعض أرصدة المخزون المحددة لم تعد متاحة. 
 #: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
 msgid "Select products from one warehouse only."
 msgstr "حدد منتجات من مخزن واحد فقط."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_transfer_loss_account_id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_config_settings__ff_loss_account_id
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Transfer Loss Account"
+msgstr "حساب فاقد التحويلات المخزنية"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_transfer_loss_location_id
+msgid "Transfer Loss Location"
+msgstr "موقع فاقد التحويلات المخزنية"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_res_company__ff_transfer_loss_account_id
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_res_config_settings__ff_loss_account_id
+msgid "Expense account for approved losses during warehouse transfers."
+msgstr "حساب المصروف المستخدم لإثبات الفاقد المعتمد أثناء التحويلات المخزنية."
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Account used for approved transfer losses. Perpetual valuation posts immediately; periodic valuation uses the stock closing process."
+msgstr "حساب إثبات فاقد التحويلات المعتمد. التقييم المستمر يرحّل القيد فورًا؛ والتقييم الدوري يستخدم إجراء الإقفال المخزني."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/res_config_settings.py:0
+msgid "Configure an active transfer loss expense account for this company."
+msgstr "اضبط حساب مصروف فاقد التحويلات النشط لهذه الشركة."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/res_config_settings.py:0
+msgid "The transfer loss location is managed automatically."
+msgstr "يدير النظام موقع فاقد التحويلات تلقائيًا."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/res_config_settings.py:0
+msgid "Transfer Loss"
+msgstr "فاقد التحويلات"
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Configure a valid stock valuation account different from the transfer loss account."
+msgstr "اضبط حساب تقييم مخزون صالحًا مختلفًا عن حساب فاقد التحويلات."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Configure the stock journal before recording a perpetual transfer loss."
+msgstr "اضبط دفتر يومية المخزون قبل إثبات فاقد تحويل بالتقييم المستمر."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The transfer loss accounting entry was not posted. Check inventory valuation settings."
+msgstr "لم يُرحّل قيد فاقد التحويلات. راجع إعدادات تقييم المخزون."
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_settlement_wizard_form
+msgid "Quantity to Settle"
+msgstr "الكمية المراد تسويتها"

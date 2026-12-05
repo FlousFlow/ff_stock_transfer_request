@@ -12,6 +12,9 @@
                     <setting string="Transit Location" help="Transit location used between source and destination warehouses. Leave empty to use the company internal transit location.">
                         <field name="ff_transit_location_id"/>
                     </setting>
+                    <setting string="Transfer Loss Account" help="Account used for approved transfer losses. Perpetual valuation posts immediately; periodic valuation uses the stock closing process.">
+                        <field name="ff_loss_account_id" options="{'no_create': True, 'no_open': True}"/>
+                    </setting>
                 </block>
             </xpath>
         </field>

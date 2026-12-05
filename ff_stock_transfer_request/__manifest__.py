@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.41',
+    'version': '20.0.1.0.42',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """
@@ -17,7 +17,7 @@ and manager-only performance reporting are included.
     'website': 'https://flousflow.com',
     'maintainers': ['Flous Flow'],
     'license': 'LGPL-3',
-    'depends': ['stock', 'sale_stock', 'point_of_sale', 'pos_stock', 'mail'],
+    'depends': ['stock', 'stock_account', 'sale_stock', 'point_of_sale', 'pos_stock', 'mail'],
     'data': [
         'security/security.xml',
         'security/ir.access.csv',

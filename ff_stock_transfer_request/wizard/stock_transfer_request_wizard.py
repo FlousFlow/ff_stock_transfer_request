@@ -119,8 +119,7 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
     request_id = fields.Many2one('ff.stock.transfer.request', string='Request', required=True, readonly=True)
     discrepancy_reason = fields.Text(string='Discrepancy Reason')
     settlement_mode = fields.Boolean(readonly=True, default=False)
-    resolution = fields.Selection([('receive', 'Receive'), ('return', 'Return to Source'),
-                                   ('loss', 'Inventory Loss')], default='receive', required=True)
+    resolution = fields.Selection([('return', 'Return to Source'), ('loss', 'Inventory Loss')])
     line_ids = fields.One2many('ff.stock.transfer.receive.wizard.line', 'wizard_id', string='Line')
     has_difference = fields.Boolean(compute='_compute_has_difference')
     has_tracking = fields.Boolean(compute='_compute_has_difference')
@@ -142,6 +141,7 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             pending = request._pending_by_product()
             settling = values.get('settlement_mode', False)
             if not settling:
+                values['resolution'] = False
                 request._check_receipt_separation()
             if settling and values.get('resolution') not in ('return', 'loss'):
                 values['resolution'] = 'return'
@@ -208,9 +208,9 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
                              if line.product_id.uom_id.compare(pending.get(line.product_id.id, 0), 0) > 0}
         if set(quantities) != expected_products:
             raise ValidationError(_('The outstanding shipment has changed. Close and reopen this receipt to refresh the quantities.'))
-        if self.settlement_mode != (self.resolution in ('return', 'loss')):
+        if (self.settlement_mode and self.resolution not in ('return', 'loss')) or (not self.settlement_mode and self.resolution):
             raise ValidationError(_('Select a valid discrepancy resolution.'))
-        if self.resolution == 'receive':
+        if not self.settlement_mode:
             self.request_id._receive_quantities(quantities, self.discrepancy_reason, lot_quantities)
         else:
             self.request_id._settle_discrepancy(quantities, lot_quantities, self.resolution, self.discrepancy_reason)
