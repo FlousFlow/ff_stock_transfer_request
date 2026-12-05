@@ -379,3 +379,38 @@ class TestStockTransferRequestSecurity(TransactionCase):
         Menu = self.env['ir.ui.menu']
         self.assertNotIn(transfer_menu.id, Menu.with_user(transfer_user)._visible_menu_ids())
         self.assertIn(transfer_menu.id, Menu.with_user(stock_user)._visible_menu_ids())
+
+    def test_tracked_receipt_selects_exact_shipped_lot(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Tracked Transfer Destination', 'code': 'TTD', 'company_id': company.id,
+        })
+        destination._create_missing_pos_picking_types()
+        pos = self._create_pos(destination, 'Tracked Transfer POS')
+        product = self.env['product.product'].create({
+            'name': 'Tracked Transfer Product', 'is_storable': True, 'tracking': 'lot',
+        })
+        lots = self.env['stock.lot'].create([
+            {'name': 'TRANSFER-LOT-A', 'product_id': product.id, 'company_id': company.id},
+            {'name': 'TRANSFER-LOT-B', 'product_id': product.id, 'company_id': company.id},
+        ])
+        for lot in lots:
+            self.env['stock.quant']._update_available_quantity(product, source.lot_stock_id, 1, lot_id=lot)
+        request = self.env['ff.stock.transfer.request'].sudo().create({
+            'company_id': company.id, 'pos_config_id': pos.id,
+            'line_ids': [Command.create({
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 2,
+            })],
+        })
+        request.action_submit()
+        shipment = request._ship_quantities({product: 2})
+        self.assertEqual(set(shipment.move_line_ids.lot_id.ids), set(lots.ids))
+        first = request._receive_quantities({product: 1}, 'Second lot not yet received.',
+                                            {(product.id, lots[1].id): 1})
+        self.assertEqual(first.move_line_ids.lot_id, lots[1])
+        self.assertEqual(request.state, 'receipt_discrepancy')
+        second = request._receive_quantities({product: 1}, lot_quantities={(product.id, lots[0].id): 1})
+        self.assertEqual(second.move_line_ids.lot_id, lots[0])
+        self.assertEqual(request.state, 'completed')

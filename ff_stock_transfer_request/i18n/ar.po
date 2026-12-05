@@ -1396,3 +1396,49 @@ msgstr "يتطلب التحويل حجز أرقام التشغيلات أو ال
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Automatic reorder was stopped."
 msgstr "تم إيقاف إعادة الطلب التلقائي."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
+msgid "The selected lot or serial is not fully available in transit."
+msgstr "رقم التشغيلة أو الرقم التسلسلي المحدد غير متاح بالكامل بالطريق."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
+msgid "Reserved lots or serials do not match the confirmed receipt."
+msgstr "أرقام التشغيلات أو الأرقام التسلسلية المحجوزة لا تطابق الاستلام المؤكد."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
+msgid "Invalid lot or serial receipt quantity."
+msgstr "كمية استلام التشغيلة أو الرقم التسلسلي غير صالحة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
+msgid "The selected lot or serial exceeds the shipped quantity."
+msgstr "الكمية المحددة للتشغيلة أو الرقم التسلسلي تتجاوز الكمية المشحونة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+#: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
+msgid "Select the actual lots or serial numbers for tracked products."
+msgstr "حدد التشغيلات أو الأرقام التسلسلية المستلمة فعليًا."
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__lot_reference
+msgid "Lot / Serial Number"
+msgstr "رقم التشغيلة / الرقم التسلسلي"

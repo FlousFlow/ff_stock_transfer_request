@@ -10,7 +10,7 @@
 4. A receiver records the actual quantities received. If they differ from the shipment, the receiver must enter a reason. The addon creates a native receipt for the actual quantity. Outstanding stock remains in an explicit discrepancy state and may be received later.
 5. Requested, shipped, received, pending, and discrepancy quantities remain visible on the request; each linked picking is traceable.
 
-Tracked products require native Odoo validation. Partial tracked receipts are blocked until explicit lot/serial selection is implemented and tested. A failed validation rolls back the transfer.
+Tracked products use native stock reservations. The receipt wizard shows the shipped lots/serials and requires actual quantity by lot/serial. The server validates and reserves precisely the selected lots. A failed validation rolls back the transfer. This flow requires runtime validation before deployment.
 
 ## Configuration
 

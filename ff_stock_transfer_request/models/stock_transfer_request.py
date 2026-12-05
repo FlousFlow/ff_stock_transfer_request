@@ -318,9 +318,8 @@ class StockTransferRequest(models.Model):
         for record in self:
             record.picking_count = len(record.picking_ids)
 
-    def _done_quantities(self):
+    def _done_moves_with_sign(self):
         self.ensure_one()
-        totals = {'ship': defaultdict(float), 'receive': defaultdict(float)}
         for move in self.sudo().picking_ids.move_ids.filtered(lambda item: item.state == 'done'):
             original = move
             sign = 1
@@ -330,12 +329,32 @@ class StockTransferRequest(models.Model):
                 original = original.origin_returned_move_id
                 sign = -sign
             stage = original.picking_id.transfer_request_stage
-            if original.picking_id.transfer_request_id.id != self.id or stage not in totals:
+            if original.picking_id.transfer_request_id.id != self.id or stage not in ('ship', 'receive'):
                 # Historical return without a provable native origin is not guessed.
                 continue
+            yield move, stage, sign
+
+    def _done_quantities(self):
+        self.ensure_one()
+        totals = {'ship': defaultdict(float), 'receive': defaultdict(float)}
+        for move, stage, sign in self._done_moves_with_sign():
             totals[stage][move.product_id.id] += sign * move.uom_id._compute_quantity(
-                move.quantity, move.product_id.uom_id)
+                move.quantity, move.product_id.uom_id, round=False)
         return totals
+
+    def _outstanding_lots(self):
+        self.ensure_one()
+        totals = defaultdict(float)
+        for move, stage, sign in self._done_moves_with_sign():
+            if move.product_id.tracking == 'none':
+                continue
+            for ml in move.move_line_ids:
+                if ml.lot_id:
+                    totals[(move.product_id.id, ml.lot_id.id)] += (
+                        sign * (1 if stage == 'ship' else -1) *
+                        ml.uom_id._compute_quantity(ml.quantity, move.product_id.uom_id, round=False)
+                    )
+        return {key: qty for key, qty in totals.items() if qty > 0}
 
     def _done_qty_by_product(self, stage):
         return self._done_quantities().get(stage, {})
@@ -520,7 +539,7 @@ class StockTransferRequest(models.Model):
             raise UserError(_('Configure a valid transit location before shipping requests.'))
         return location
 
-    def _prepare_picking(self, stage, quantities):
+    def _prepare_picking(self, stage, quantities, lot_quantities=None):
         self.ensure_one()
         request = self.sudo()
         transit = request._transit_location()
@@ -565,6 +584,26 @@ class StockTransferRequest(models.Model):
         })
         picking.action_confirm()
         picking.action_assign()
+        if lot_quantities:
+            for move in picking.move_ids.filtered(lambda item: item.product_id.tracking != 'none'):
+                selected = {lot_id: qty for (product_id, lot_id), qty in lot_quantities.items()
+                            if product_id == move.product_id.id and qty > 0}
+                move._do_unreserve()
+                for lot_id, qty in selected.items():
+                    lot = self.env['stock.lot'].sudo().browse(lot_id)
+                    taken = move._update_reserved_quantity(qty, move.location_id, lot_id=lot, strict=False)
+                    if move.product_id.uom_id.compare(taken, qty) != 0:
+                        raise ValidationError(_('The selected lot or serial is not fully available in transit.'))
+                move._recompute_state()
+                reserved = defaultdict(float)
+                for ml in move.move_line_ids:
+                    reserved[ml.lot_id.id] += ml.uom_id._compute_quantity(
+                        ml.quantity, move.product_id.uom_id, round=False)
+                if set(reserved) != set(selected) or any(
+                    move.product_id.uom_id.compare(reserved[lot_id], qty) != 0
+                    for lot_id, qty in selected.items()
+                ):
+                    raise ValidationError(_('Reserved lots or serials do not match the confirmed receipt.'))
         return picking
 
     def action_prepare_ship(self):
@@ -651,7 +690,7 @@ class StockTransferRequest(models.Model):
             'target': 'new', 'context': {'default_request_id': self.id},
         }
 
-    def _receive_quantities(self, quantities, discrepancy_reason=None):
+    def _receive_quantities(self, quantities, discrepancy_reason=None, lot_quantities=None):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
         self._check_warehouse_access('receiver')
@@ -663,6 +702,14 @@ class StockTransferRequest(models.Model):
         if set(quantities) - request_products:
             raise ValidationError(_('Only products on this request can be received.'))
         has_discrepancy = False
+        lot_quantities = lot_quantities or {}
+        outstanding_lots = self._outstanding_lots()
+        for (product_id, lot_id), qty in lot_quantities.items():
+            if not isfinite(qty) or qty < 0 or (product_id, lot_id) not in outstanding_lots:
+                raise ValidationError(_('Invalid lot or serial receipt quantity.'))
+            product = self.env['product.product'].browse(product_id)
+            if product.uom_id.compare(qty, outstanding_lots[(product_id, lot_id)]) > 0:
+                raise ValidationError(_('The selected lot or serial exceeds the shipped quantity.'))
         for line in self.line_ids:
             product = line.product_id
             qty = quantities.get(product, 0.0)
@@ -677,15 +724,17 @@ class StockTransferRequest(models.Model):
                     product, self._transit_location(), allow_negative=False)
                 if product.uom_id.compare(qty, available) > 0:
                     raise ValidationError(_('The received quantity exceeds available transit stock.'))
-                if product.tracking != 'none' and product.uom_id.compare(qty, outstanding) != 0:
-                    raise ValidationError(_('Partial receipt of tracked products requires explicit lot or serial selection. No stock was posted.'))
+            if product.tracking != 'none':
+                selected_total = sum(amount for (pid, _lot), amount in lot_quantities.items() if pid == product.id)
+                if product.uom_id.compare(selected_total, qty) != 0:
+                    raise ValidationError(_('Select the actual lots or serial numbers for tracked products.'))
         discrepancy_reason = (discrepancy_reason or '').strip()
         if has_discrepancy and not discrepancy_reason:
             raise ValidationError(_('Add a reason when the received quantities differ from the shipment.'))
         positive_quantities = {product: qty for product, qty in quantities.items() if qty > 0}
         picking = self.env['stock.picking']
         if positive_quantities:
-            picking = self._prepare_picking('receive', positive_quantities)
+            picking = self._prepare_picking('receive', positive_quantities, lot_quantities)
             self._validate_picking(picking)
         self.sudo().write({
             'received_by': self.env.uid,
