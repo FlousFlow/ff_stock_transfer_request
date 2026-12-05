@@ -411,8 +411,8 @@ msgstr "مخزن الفرع"
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
-msgid "Branch Warehouse:"
-msgstr "مخزن الفرع:"
+msgid "Destination Warehouse:"
+msgstr "مخزن الوجهة:"
 
 #. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__can_cancel
@@ -796,6 +796,9 @@ msgstr "المخزن الافتراضي الذي يتولى تجهيز طلبا�
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__destination_warehouse_id
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
 msgid "Destination Warehouse"
 msgstr "مخزن الوجهة"
 
