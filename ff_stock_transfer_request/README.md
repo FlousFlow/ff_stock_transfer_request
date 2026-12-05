@@ -55,3 +55,7 @@ The Requests menu opens a role-specific default filter; users may remove it to b
 
 ### Warehouse-based staff assignment (20.0.1.0.22)
 Assign each employee's standard Default Warehouse (`res.users.property_warehouse_id`, provided by sale_stock) per company. The request user and receiver operate only at their assigned branch warehouse; the officer operates only at their assigned source warehouse. Managers can select a branch and oversee allowed companies. Switch to the relevant company before operational work. POS assignment and warehouse officer mapping screens are disabled, and no POS selection is required. Historical POS references and dependencies are retained for migration compatibility only. Existing assignments are not automatically copied into the authorization field: review and set users' Default Warehouse before upgrading. No historical stock moves or request destinations are changed.
+
+
+### Direct shipment preparation (20.0.1.0.24)
+Assigned source officers see stock-unit requested, unreserved available, editable quantity to ship, and unshipped quantity directly on the submitted request. Quantities initially start at zero; Fill Available Quantities is optional and does not post stock. Confirm Shipment validates only the explicitly prepared quantities against current availability and the original request. Original request lines cannot be changed, added or removed during preparation. The standard native picking and receipt process remains unchanged. Older submitted requests also start with zero prepared quantities after upgrade.

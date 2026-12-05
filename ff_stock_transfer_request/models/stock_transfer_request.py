@@ -270,6 +270,7 @@ class StockTransferRequest(models.Model):
     receipt_discrepancy_reason = fields.Text(string='Receipt Discrepancy', readonly=True, copy=False, tracking=True)
     receipt_confirmed = fields.Boolean(string='Receipt Confirmed', readonly=True, copy=False, tracking=True)
     line_ids = fields.One2many('ff.stock.transfer.request.line', 'request_id', string='Products', copy=True)
+    shipment_line_ids = fields.One2many('ff.stock.transfer.request.line', 'request_id', string='Shipment Preparation', copy=False)
     picking_ids = fields.One2many('stock.picking', 'transfer_request_id', string='Stock Operations', readonly=True)
     outgoing_picking_ids = fields.One2many('stock.picking', 'transfer_request_id', domain=[('transfer_request_stage', '=', 'ship')],
                                            string='Shipments', readonly=True)
@@ -419,6 +420,7 @@ class StockTransferRequest(models.Model):
             vals.setdefault('reorder_interval_days', 30)
             vals.setdefault('requested_delivery_date', False)
             vals.setdefault('line_ids', [])
+            vals['shipment_line_ids'] = []
             vals['pos_config_id'] = False
             vals['name'] = sequence.next_by_code('ff.stock.transfer.request') or 'New'
             vals.update({
@@ -458,6 +460,21 @@ class StockTransferRequest(models.Model):
         return records
 
     def write(self, vals):
+        if not self.env.su and 'shipment_line_ids' in vals:
+            if set(vals) - {'shipment_line_ids'}:
+                raise AccessError(_('Only shipment quantities can be edited during preparation.'))
+            self.check_access('write')
+            self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+            for record in self.sorted('id'):
+                record._lock_request()
+                record._check_warehouse_access('source')
+                if record.state != 'submitted':
+                    raise UserError(_('This request is not awaiting shipment.'))
+                for command in vals['shipment_line_ids']:
+                    if (command[0] != Command.UPDATE or command[1] not in record.line_ids.ids
+                            or set(command[2]) - {'prepared_ship_qty'}):
+                        raise AccessError(_('Only shipment quantities can be edited during preparation.'))
+            return super().write(vals)
         computed_fields = {
             'picking_count', 'total_requested_qty', 'total_shipped_qty', 'total_received_qty',
             'pending_ship_qty', 'pending_receipt_qty', 'has_discrepancy',
@@ -822,6 +839,33 @@ class StockTransferRequest(models.Model):
                     raise ValidationError(_('Reserved lots or serials do not match the confirmed receipt.'))
         return picking
 
+    def _source_available_qty(self, product):
+        self.ensure_one()
+        return max(self.env['stock.quant'].sudo()._get_available_quantity(
+            product, self.sudo().source_warehouse_id.lot_stock_id, allow_negative=False), 0.0)
+
+    def _check_shipment_preparation(self):
+        self.ensure_one()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+        self._lock_request()
+        self._check_warehouse_access('source')
+        if self.state != 'submitted':
+            raise UserError(_('This request is not awaiting shipment.'))
+
+    def action_fill_prepared_shipment(self):
+        self._check_shipment_preparation()
+        for line in self.line_ids:
+            available = self._source_available_qty(line.product_id)
+            requested = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
+            line.write({'prepared_ship_qty': min(requested, available)})
+        return True
+
+    def action_ship_prepared(self):
+        self._check_shipment_preparation()
+        quantities = {line.product_id: line.prepared_ship_qty for line in self.line_ids}
+        self._ship_quantities(quantities)
+        return True
+
     def action_prepare_ship(self):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
@@ -869,11 +913,7 @@ class StockTransferRequest(models.Model):
             outstanding = line.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0)
             if product.uom_id.compare(qty, outstanding) > 0:
                 raise ValidationError(_('Shipment quantity for %s exceeds the outstanding request quantity.', product.display_name))
-            available_qty = self.env['stock.quant'].sudo()._get_available_quantity(
-                product,
-                self.source_warehouse_id.lot_stock_id,
-                allow_negative=False,
-            )
+            available_qty = self._source_available_qty(product)
             if product.uom_id.compare(qty, available_qty) > 0:
                 raise ValidationError(_(
                     'Only %(available)s %(uom)s of %(product)s are available in the source warehouse. '
@@ -1229,6 +1269,10 @@ class StockTransferRequestLine(models.Model):
     uom_id = fields.Many2one('uom.uom', string='Product UoM', required=True, domain="[('id', 'in', allowed_uom_ids)]")
     requested_qty = fields.Float('Requested Quantity', required=True, digits='Product Unit')
     stock_uom_id = fields.Many2one(related='product_id.uom_id', string='Stock UoM', readonly=True)
+    prepared_ship_qty = fields.Float('Quantity to Ship', default=0.0, copy=False, digits='Product Unit')
+    requested_stock_qty = fields.Float('Requested in Stock Unit', compute='_compute_shipment_preparation', digits='Product Unit')
+    source_available_qty = fields.Float('Available in Source', compute='_compute_shipment_preparation', digits='Product Unit')
+    shipment_shortage_qty = fields.Float('Not Shipped', compute='_compute_shipment_preparation', digits='Product Unit')
     shipped_qty = fields.Float('Shipped Quantity', compute='_compute_quantities', store=False, digits='Product Unit')
     received_qty = fields.Float('Received Quantity', compute='_compute_quantities', store=False, digits='Product Unit')
     remaining_to_ship = fields.Float(compute='_compute_quantities', string='Remaining to Ship', digits='Product Unit')
@@ -1239,6 +1283,8 @@ class StockTransferRequestLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            vals['prepared_ship_qty'] = 0.0
         for request in self.env['ff.stock.transfer.request'].browse(
             sorted({vals['request_id'] for vals in vals_list if vals.get('request_id')})
         ):
@@ -1262,6 +1308,19 @@ class StockTransferRequestLine(models.Model):
                 raise ValidationError(_('A product can only appear once on a transfer request.'))
 
     def write(self, vals):
+        if 'prepared_ship_qty' in vals and not self.env.su:
+            if set(vals) - {'prepared_ship_qty'}:
+                raise AccessError(_('Only shipment quantities can be edited during preparation.'))
+            self.check_access('write')
+            for request in self.request_id.sorted('id'):
+                request._check_shipment_preparation()
+            for line in self:
+                qty = vals['prepared_ship_qty']
+                requested = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
+                if not isfinite(qty) or qty < 0 or line.product_id.uom_id.compare(qty, requested) > 0:
+                    raise ValidationError(_('Shipment quantity must be between zero and the requested quantity.'))
+                if line.product_id.tracking == 'serial' and qty != int(qty):
+                    raise ValidationError(_('Serial numbers require whole quantities.'))
         protected_fields = {'request_id', 'product_id', 'uom_id', 'requested_qty'}
         if not self.env.su and protected_fields.intersection(vals):
             self.check_access('write')
@@ -1281,6 +1340,22 @@ class StockTransferRequestLine(models.Model):
                     if vals.get('request_id'):
                         self.env['ff.stock.transfer.request'].browse(vals['request_id'])._check_draft_edit()
         return super().write(vals)
+
+    @api.depends('product_id', 'uom_id', 'requested_qty', 'prepared_ship_qty',
+                 'request_id.state', 'request_id.source_warehouse_id', 'request_id.can_ship')
+    @api.depends_context('uid', 'company')
+    def _compute_shipment_preparation(self):
+        available_cache = {}
+        for line in self:
+            requested = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) if line.product_id and line.uom_id else 0.0
+            line.requested_stock_qty = requested
+            line.shipment_shortage_qty = max(requested - line.prepared_ship_qty, 0.0)
+            line.source_available_qty = 0.0
+            if line.product_id and line.request_id.can_ship:
+                key = (line.request_id.source_warehouse_id.id, line.product_id.id)
+                if key not in available_cache:
+                    available_cache[key] = line.request_id._source_available_qty(line.product_id)
+                line.source_available_qty = available_cache[key]
 
     @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids', 'product_id.extra_uom_ids')
     def _compute_allowed_uom_ids(self):

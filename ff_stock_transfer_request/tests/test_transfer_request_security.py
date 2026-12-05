@@ -187,11 +187,29 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaisesRegex(ValidationError, 'positive shipment quantity'):
             wizard.action_ship()
         self.assertFalse(request.sudo().picking_ids)
-        shipment = request.with_user(officer)._ship_quantities({product: 3})
+        operational = request.with_user(officer)
+        self.assertEqual(operational.shipment_line_ids.source_available_qty, 10)
+        self.assertEqual(operational.shipment_line_ids.prepared_ship_qty, 0)
+        with self.assertRaisesRegex(ValidationError, 'positive shipment quantity'):
+            operational.action_ship_prepared()
+        self.assertFalse(request.sudo().picking_ids)
+        operational.action_fill_prepared_shipment()
+        self.assertEqual(operational.shipment_line_ids.prepared_ship_qty, 5)
+        with self.assertRaises(AccessError):
+            request.with_user(requester).write({'shipment_line_ids': [Command.update(request.line_ids.id, {'prepared_ship_qty': 2})]})
+        with self.assertRaises(AccessError):
+            operational.write({'shipment_line_ids': [Command.update(request.line_ids.id, {'requested_qty': 3})]})
+        operational.write({'shipment_line_ids': [Command.update(request.line_ids.id, {'prepared_ship_qty': 3})]})
+        self.assertEqual(request.line_ids.requested_qty, 5)
+        self.assertEqual(operational.shipment_line_ids.shipment_shortage_qty, 2)
+        operational.action_ship_prepared()
+        shipment = request.sudo().outgoing_picking_ids
         request.invalidate_recordset()
         self.assertEqual(shipment.state, 'done')
         self.assertEqual(request.state, 'awaiting_receipt')
         self.assertEqual(request.total_shipped_qty, 3)
+        self.assertEqual(request.line_ids.requested_qty, 5)
+        self.assertEqual(shipment.move_ids.product_uom_qty, 3)
         self.assertEqual(request.pending_ship_qty, 2)
         self.assertTrue(request.with_user(receiver).can_receive)
         receipt_defaults = self.env['ff.stock.transfer.receive.wizard'].with_user(receiver).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])

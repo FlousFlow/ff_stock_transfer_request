@@ -407,6 +407,7 @@ msgstr "وحدة القياس"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__requested_qty
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__requested_qty
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Requested"
 msgstr "المطلوب"
 
@@ -455,6 +456,7 @@ msgstr "المتبقي للشحن"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__quantity
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__prepared_ship_qty
 msgid "Quantity to Ship"
 msgstr "الكمية المطلوب شحنها"
 
@@ -1709,6 +1711,7 @@ msgstr "أدخل الكميات المجهزة فعليًا للشحن. يظهر
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Confirm Shipment"
 msgstr "تأكيد الشحن"
 
@@ -1721,6 +1724,7 @@ msgstr "هل تؤكد الكميات المجهزة فعليًا للشحن؟"
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Fill Available Quantities"
 msgstr "تعبئة الكميات المتاحة"
 
@@ -1836,3 +1840,47 @@ msgstr "انتقل إلى شركة الطلب قبل تنفيذ العملية."
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Branch Warehouse"
 msgstr "مخزن الفرع"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only shipment quantities can be edited during preparation."
+msgstr "يمكن تعديل كميات الشحن فقط أثناء التجهيز."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Shipment quantity must be between zero and the requested quantity."
+msgstr "يجب أن تكون كمية الشحن بين صفر والكمية المطلوبة."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Ship only the quantities entered in the shipment column?"
+msgstr "هل تؤكد شحن الكميات المدخلة في عمود الشحن فقط؟"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Review available stock and enter the actual quantity to ship. The original requested quantity is unchanged."
+msgstr "راجع الرصيد المتاح وأدخل الكمية الفعلية للشحن. تظل الكمية المطلوبة الأصلية دون تغيير."
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__source_available_qty
+msgid "Available in Source"
+msgstr "المتاح في المخزن"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__requested_stock_qty
+msgid "Requested in Stock Unit"
+msgstr "المطلوب بوحدة المخزون"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__shipment_shortage_qty
+msgid "Not Shipped"
+msgstr "غير مشحون"

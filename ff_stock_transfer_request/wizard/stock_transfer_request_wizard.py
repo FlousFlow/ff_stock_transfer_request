@@ -28,7 +28,7 @@ class StockTransferRequestShipWizard(models.TransientModel):
                     product, request.sudo().source_warehouse_id.lot_stock_id, allow_negative=False), 0.0)
                 lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
                                      'requested_qty': requested, 'available_qty': available,
-                                     'quantity': min(requested, available)}))
+                                     'quantity': line.prepared_ship_qty}))
             values['line_ids'] = lines
         return values
 

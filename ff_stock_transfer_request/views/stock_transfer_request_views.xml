@@ -22,7 +22,8 @@
             <form string="Stock Transfer Request">
                 <header>
                     <button name="action_submit" type="object" string="Submit Request" class="btn-primary" invisible="not can_submit"/>
-                    <button name="action_prepare_ship" type="object" string="Prepare &amp; Ship" class="btn-primary" invisible="not can_ship"/>
+                    <button name="action_ship_prepared" type="object" string="Confirm Shipment" class="btn-primary" invisible="not can_ship" confirm="Ship only the quantities entered in the shipment column?"/>
+                    <button name="action_fill_prepared_shipment" type="object" string="Fill Available Quantities" invisible="not can_ship"/>
                     <button name="action_confirm_receipt" type="object" string="Confirm Receipt" class="btn-primary" invisible="not can_receive"/>
                     <button name="action_open_settlement" type="object" string="Settle Discrepancy" invisible="not can_settle"/>
                     <button name="action_reorder" type="object" string="Reorder" invisible="not can_reorder"/>
@@ -68,7 +69,18 @@
                     </group>
                     <notebook>
                         <page string="Products" name="products">
-                            <field name="line_ids" readonly="not can_edit">
+                            <div class="alert alert-info" role="status" invisible="not can_ship">Review available stock and enter the actual quantity to ship. The original requested quantity is unchanged.</div>
+                            <field name="shipment_line_ids" invisible="not can_ship" readonly="not can_ship">
+                                <list editable="bottom" create="0" delete="0" decoration-warning="shipment_shortage_qty &gt; 0" decoration-danger="prepared_ship_qty &gt; source_available_qty or prepared_ship_qty &lt; 0">
+                                    <field name="product_id" readonly="1" options="{'no_open': True}"/>
+                                    <field name="stock_uom_id" readonly="1"/>
+                                    <field name="requested_stock_qty" string="Requested" readonly="1"/>
+                                    <field name="source_available_qty" readonly="1"/>
+                                    <field name="prepared_ship_qty"/>
+                                    <field name="shipment_shortage_qty" readonly="1"/>
+                                </list>
+                            </field>
+                            <field name="line_ids" readonly="not can_edit" invisible="can_ship">
                                 <list editable="bottom" decoration-warning="has_discrepancy">
                                     <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
                                     <field name="allowed_uom_ids" column_invisible="1"/>
