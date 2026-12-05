@@ -40,6 +40,28 @@ class StockWarehouse(models.Model):
     )
 
 
+class StockMove(models.Model):
+    _inherit = 'stock.move'
+
+    transfer_loss_request_id = fields.Many2one(
+        'ff.stock.transfer.request', string='Transfer Loss Request', copy=False,
+        readonly=True, index=True, ondelete='restrict', check_company=True,
+    )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            if any(vals.get('transfer_loss_request_id') for vals in vals_list):
+                raise AccessError(_('Transfer request links are controlled by the request workflow.'))
+            vals_list = [dict(vals, transfer_loss_request_id=False) for vals in vals_list]
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su and 'transfer_loss_request_id' in vals:
+            raise AccessError(_('Transfer request links are controlled by the request workflow.'))
+        return super().write(vals)
+
+
 class StockPicking(models.Model):
     _inherit = 'stock.picking'
 
@@ -48,7 +70,8 @@ class StockPicking(models.Model):
         index=True, ondelete='set null', check_company=True,
     )
     transfer_request_stage = fields.Selection(
-        [('ship', 'Shipment'), ('receive', 'Receipt'), ('return', 'Return')],
+        [('ship', 'Shipment'), ('receive', 'Receipt'), ('return', 'Return'),
+         ('settle_return', 'Discrepancy Return')],
         string='Request Operation', copy=False,
     )
 
@@ -146,6 +169,9 @@ class StockTransferRequest(models.Model):
         'stock.location', string='Shipment Transit Location', readonly=True, copy=False, check_company=True,
     )
     decline_reason = fields.Text(string='Decline Reason', readonly=True, copy=False, tracking=True)
+    transit_isolated = fields.Boolean(readonly=True, copy=False)
+    loss_move_ids = fields.One2many('stock.move', 'transfer_loss_request_id', readonly=True, copy=False,
+                                   string='Approved Inventory Losses')
     receipt_discrepancy_reason = fields.Text(string='Receipt Discrepancy', readonly=True, copy=False, tracking=True)
     receipt_confirmed = fields.Boolean(string='Receipt Confirmed', readonly=True, copy=False, tracking=True)
     line_ids = fields.One2many('ff.stock.transfer.request.line', 'request_id', string='Products', copy=True)
@@ -226,7 +252,8 @@ class StockTransferRequest(models.Model):
                 'state': 'draft', 'receipt_confirmed': False, 'receipt_discrepancy_reason': False,
                 'decline_reason': False, 'submitted_by': False, 'submitted_at': False,
                 'shipped_by': False, 'shipped_at': False, 'received_by': False, 'received_at': False,
-                'next_reorder_date': False, 'transit_location_id': False,
+                'next_reorder_date': False, 'transit_location_id': False, 'transit_isolated': False,
+                'loss_move_ids': [],
                 'request_date': fields.Datetime.now(), 'picking_ids': [], 'outgoing_picking_ids': [],
                 'incoming_picking_ids': [], 'reorder_child_ids': [],
             })
@@ -329,14 +356,16 @@ class StockTransferRequest(models.Model):
                 original = original.origin_returned_move_id
                 sign = -sign
             stage = original.picking_id.transfer_request_stage
-            if original.picking_id.transfer_request_id.id != self.id or stage not in ('ship', 'receive'):
+            if original.picking_id.transfer_request_id.id != self.id or stage not in ('ship', 'receive', 'settle_return'):
                 # Historical return without a provable native origin is not guessed.
                 continue
             yield move, stage, sign
+        for move in self.sudo().loss_move_ids.filtered(lambda item: item.state == 'done'):
+            yield move, 'loss', 1
 
     def _done_quantities(self):
         self.ensure_one()
-        totals = {'ship': defaultdict(float), 'receive': defaultdict(float)}
+        totals = {stage: defaultdict(float) for stage in ('ship', 'receive', 'settle_return', 'loss')}
         for move, stage, sign in self._done_moves_with_sign():
             totals[stage][move.product_id.id] += sign * move.uom_id._compute_quantity(
                 move.quantity, move.product_id.uom_id, round=False)
@@ -356,13 +385,24 @@ class StockTransferRequest(models.Model):
                     )
         return {key: qty for key, qty in totals.items() if qty > 0}
 
+    def _pending_by_product(self):
+        self.ensure_one()
+        totals = self._done_quantities()
+        return {line.product_id.id: max(
+            totals['ship'].get(line.product_id.id, 0.0)
+            - totals['receive'].get(line.product_id.id, 0.0)
+            - totals['settle_return'].get(line.product_id.id, 0.0)
+            - totals['loss'].get(line.product_id.id, 0.0), 0.0
+        ) for line in self.line_ids}
+
     def _done_qty_by_product(self, stage):
         return self._done_quantities().get(stage, {})
 
     @api.depends('state', 'line_ids.requested_qty', 'line_ids.product_id', 'line_ids.uom_id',
                  'picking_ids.state', 'picking_ids.transfer_request_stage',
                  'picking_ids.move_ids.quantity', 'picking_ids.move_ids.state',
-                 'picking_ids.move_ids.product_id', 'picking_ids.move_ids.origin_returned_move_id')
+                 'picking_ids.move_ids.product_id', 'picking_ids.move_ids.origin_returned_move_id',
+                 'loss_move_ids.state', 'loss_move_ids.quantity', 'loss_move_ids.product_id')
     def _compute_totals(self):
         for record in self:
             totals = record._done_quantities() if record.id else {}
@@ -379,8 +419,10 @@ class StockTransferRequest(models.Model):
                 shipped_total += sent
                 received_total += got
                 pending_ship += max(qty - sent, 0.0)
-                pending_receipt += max(sent - got, 0.0)
-                discrepancy |= got > sent or sent > qty or got < 0 or sent < 0
+                returned = totals.get('settle_return', {}).get(line.product_id.id, 0.0)
+                lost = totals.get('loss', {}).get(line.product_id.id, 0.0)
+                pending_receipt += max(sent - got - returned - lost, 0.0)
+                discrepancy |= got + returned + lost > sent or sent > qty or got < 0 or sent < 0 or bool(returned or lost)
                 if record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy', 'completed'):
                     discrepancy |= sent < qty
             record.total_requested_qty = requested
@@ -551,9 +593,12 @@ class StockTransferRequest(models.Model):
                     'name': request.name, 'location_id': transit.id,
                     'usage': 'transit', 'company_id': request.company_id.id,
                 })
-                request.transit_location_id = transit
+                request.write({'transit_location_id': transit.id, 'transit_isolated': True})
             picking_type = request.source_warehouse_id.out_type_id
             source, destination = request.source_warehouse_id.lot_stock_id, transit
+        elif stage == 'settle_return':
+            picking_type = request.source_warehouse_id.int_type_id
+            source, destination = transit, request.source_warehouse_id.lot_stock_id
         else:
             picking_type = request.destination_warehouse_id.in_type_id
             source, destination = transit, request.destination_warehouse_id.lot_stock_id
@@ -579,7 +624,7 @@ class StockTransferRequest(models.Model):
                 'procure_method': 'make_to_stock',
                 **({'move_orig_ids': [Command.set(request.outgoing_picking_ids.move_ids.filtered(
                     lambda move: move.state == 'done' and move.product_id == product).ids)]}
-                   if stage == 'receive' else {}),
+                   if stage in ('receive', 'settle_return') else {}),
             }) for product, qty in quantities.items() if qty > 0],
         })
         picking.action_confirm()
@@ -697,7 +742,7 @@ class StockTransferRequest(models.Model):
         self._lock_request()
         if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('This request no longer has an open receipt to confirm.'))
-        shipped, received = self._done_qty_by_product('ship'), self._done_qty_by_product('receive')
+        pending = self._pending_by_product()
         request_products = set(self.line_ids.product_id)
         if set(quantities) - request_products:
             raise ValidationError(_('Only products on this request can be received.'))
@@ -713,7 +758,7 @@ class StockTransferRequest(models.Model):
         for line in self.line_ids:
             product = line.product_id
             qty = quantities.get(product, 0.0)
-            outstanding = shipped.get(product.id, 0.0) - received.get(product.id, 0.0)
+            outstanding = pending.get(product.id, 0.0)
             if not isfinite(qty) or qty < 0:
                 raise ValidationError(_('Receipt quantities cannot be negative.'))
             if product.uom_id.compare(qty, outstanding) > 0:
@@ -752,6 +797,110 @@ class StockTransferRequest(models.Model):
         self.sudo().message_post(body=body, subtype_xmlid='mail.mt_note')
         self.sudo().activity_feedback(['mail.mail_activity_data_todo'], user_id=self.env.uid)
         return picking
+
+    def action_open_settlement(self):
+        self.ensure_one()
+        self.check_access('read')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+        if self.state != 'receipt_discrepancy':
+            raise UserError(_('Only open receipt discrepancies can be settled.'))
+        return {
+            'type': 'ir.actions.act_window', 'name': _('Settle Receipt Discrepancy'),
+            'res_model': 'ff.stock.transfer.receive.wizard', 'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_request_id': self.id, 'default_resolution': 'return'},
+        }
+
+    def _settle_discrepancy(self, quantities, lot_quantities, resolution, reason):
+        self.ensure_one()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+        self._lock_request()
+        self._check_warehouse_access('receiver')
+        if self.state != 'receipt_discrepancy':
+            raise UserError(_('Only open receipt discrepancies can be settled.'))
+        if resolution not in ('return', 'loss'):
+            raise ValidationError(_('Select a valid discrepancy resolution.'))
+        reason = (reason or '').strip()
+        if not reason:
+            raise ValidationError(_('A reason is required to settle a discrepancy.'))
+        if not self.transit_isolated or not self.transit_location_id:
+            raise UserError(_('Legacy shared transit stock must be reconciled before settlement.'))
+        if set(quantities) - set(self.line_ids.product_id):
+            raise ValidationError(_('Only products on this request can be received.'))
+        pending = self._pending_by_product()
+        outstanding_lots = self._outstanding_lots()
+        for (product_id, lot_id), qty in lot_quantities.items():
+            if (product_id, lot_id) not in outstanding_lots or not isfinite(qty) or qty < 0:
+                raise ValidationError(_('Invalid lot or serial receipt quantity.'))
+            product = self.env['product.product'].browse(product_id)
+            if product.uom_id.compare(qty, outstanding_lots[(product_id, lot_id)]) > 0:
+                raise ValidationError(_('The selected lot or serial exceeds the shipped quantity.'))
+        for product, qty in quantities.items():
+            if not isfinite(qty) or qty < 0 or product.uom_id.compare(qty, pending.get(product.id, 0)) > 0:
+                raise ValidationError(_('Settlement quantity exceeds the outstanding discrepancy.'))
+            if product.tracking != 'none':
+                selected = sum(amount for (pid, _lot), amount in lot_quantities.items() if pid == product.id)
+                if product.uom_id.compare(selected, qty) != 0:
+                    raise ValidationError(_('Select the actual lots or serial numbers for tracked products.'))
+        positive = {product: qty for product, qty in quantities.items() if qty > 0}
+        if not positive:
+            raise ValidationError(_('Enter at least one positive settlement quantity.'))
+        if resolution == 'return':
+            picking = self._prepare_picking('settle_return', positive, lot_quantities)
+            self._validate_picking(picking)
+        else:
+            self._post_transit_loss(positive, lot_quantities)
+        self.sudo().message_post(
+            body=_('Receipt discrepancy settled (%(method)s). Reason: %(reason)s',
+                   method=_('Return to Source') if resolution == 'return' else _('Inventory Loss'),
+                   reason=reason), subtype_xmlid='mail.mt_note')
+        self._refresh_state()
+        return True
+
+    def _post_transit_loss(self, quantities, lot_quantities):
+        self.ensure_one()
+        company = self.company_id
+        source = self._transit_location()
+        destination = company.sudo().scrap_location_id
+        if not destination or destination.usage != 'inventory' or destination.company_id not in (company, self.env['res.company']):
+            raise UserError(_('Configure a valid company inventory loss location.'))
+        Move = self.env['stock.move'].sudo().with_company(company)
+        for product, qty in quantities.items():
+            move = Move.create({
+                'product_id': product.id, 'product_uom_qty': qty, 'uom_id': product.uom_id.id,
+                'location_id': source.id, 'location_dest_id': destination.id,
+                'company_id': company.id, 'origin': self.name, 'is_scrap': True,
+                'procure_method': 'make_to_stock', 'transfer_loss_request_id': self.id,
+                'should_replenish_scrapped': False,
+            })
+            move._action_confirm(merge=False)
+            if move.location_id != source or move.location_dest_id != destination:
+                raise ValidationError(_('The inventory loss locations do not match the request.'))
+            if product.tracking != 'none':
+                move._do_unreserve()
+                for (product_id, lot_id), amount in lot_quantities.items():
+                    if product_id != product.id or amount <= 0:
+                        continue
+                    lot = self.env['stock.lot'].sudo().browse(lot_id)
+                    taken = move._update_reserved_quantity(amount, source, lot_id=lot, strict=False)
+                    if product.uom_id.compare(taken, amount) != 0:
+                        raise ValidationError(_('The selected lot or serial is not fully available in transit.'))
+                reserved = defaultdict(float)
+                for ml in move.move_line_ids:
+                    reserved[ml.lot_id.id] += ml.quantity_product_uom
+                selected = {lot_id: amount for (pid, lot_id), amount in lot_quantities.items()
+                            if pid == product.id and amount > 0}
+                if set(reserved) != set(selected) or any(product.uom_id.compare(reserved[k], q) != 0 for k, q in selected.items()):
+                    raise ValidationError(_('Reserved lots or serials do not match the confirmed receipt.'))
+            else:
+                move._action_assign()
+            if product.uom_id.compare(move.quantity, qty) != 0:
+                raise ValidationError(_('The transfer could not reserve the full entered quantity.'))
+            if any(ml.location_id != source or ml.location_dest_id != destination for ml in move.move_line_ids):
+                raise ValidationError(_('The inventory loss locations do not match the request.'))
+            move.action_scrap()
+            if move.state != 'done':
+                raise ValidationError(_('The inventory loss was not validated. No stock was posted.'))
 
     def _refresh_state(self):
         for record in self:
@@ -894,6 +1043,8 @@ class StockTransferRequestLine(models.Model):
     received_qty = fields.Float('Received Quantity', compute='_compute_quantities', store=False, digits='Product Unit')
     remaining_to_ship = fields.Float(compute='_compute_quantities', string='Remaining to Ship', digits='Product Unit')
     awaiting_receipt = fields.Float(compute='_compute_quantities', string='Awaiting Receipt', digits='Product Unit')
+    settled_return_qty = fields.Float(compute='_compute_quantities', string='Returned to Source', digits='Product Unit')
+    settled_loss_qty = fields.Float(compute='_compute_quantities', string='Approved Loss', digits='Product Unit')
     has_discrepancy = fields.Boolean(compute='_compute_quantities')
 
     @api.model_create_multi
@@ -947,7 +1098,8 @@ class StockTransferRequestLine(models.Model):
             line.uom_id = line.product_id.uom_id
 
     @api.depends('requested_qty', 'product_id', 'uom_id', 'request_id.receipt_confirmed', 'request_id.picking_ids.state', 'request_id.picking_ids.move_ids.quantity',
-                 'request_id.picking_ids.move_ids.state')
+                 'request_id.picking_ids.move_ids.state', 'request_id.loss_move_ids.state',
+                 'request_id.loss_move_ids.quantity', 'request_id.loss_move_ids.product_id')
     def _compute_quantities(self):
         quantities = {request.id: request._done_quantities() for request in self.request_id if request.id}
         for line in self:
@@ -958,8 +1110,12 @@ class StockTransferRequestLine(models.Model):
             line.shipped_qty = shipped
             line.received_qty = received
             line.remaining_to_ship = max(requested - shipped, 0.0)
-            line.awaiting_receipt = max(shipped - received, 0.0)
-            line.has_discrepancy = received > shipped or shipped > requested or (line.request_id.receipt_confirmed and received < shipped)
+            returned = totals.get('settle_return', {}).get(line.product_id.id, 0.0)
+            lost = totals.get('loss', {}).get(line.product_id.id, 0.0)
+            line.settled_return_qty = returned
+            line.settled_loss_qty = lost
+            line.awaiting_receipt = max(shipped - received - returned - lost, 0.0)
+            line.has_discrepancy = received + returned + lost > shipped or shipped > requested or bool(returned or lost) or (line.request_id.receipt_confirmed and received < shipped)
 
     _unique_request_product = models.Constraint('UNIQUE(request_id, product_id)', 'A product can only appear once on a transfer request.')
 

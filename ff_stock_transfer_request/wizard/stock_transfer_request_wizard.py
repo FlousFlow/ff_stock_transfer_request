@@ -60,6 +60,8 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
 
     request_id = fields.Many2one('ff.stock.transfer.request', string='Request', required=True, readonly=True)
     discrepancy_reason = fields.Text(string='Discrepancy Reason')
+    resolution = fields.Selection([('receive', 'Receive'), ('return', 'Return to Source'),
+                                   ('loss', 'Inventory Loss')], default='receive', required=True)
     line_ids = fields.One2many('ff.stock.transfer.receive.wizard.line', 'wizard_id', string='Line')
 
     @api.model
@@ -70,21 +72,24 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             request._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
             request._check_warehouse_access('receiver')
             values['request_id'] = request.id
-            shipped, received = request._done_qty_by_product('ship'), request._done_qty_by_product('receive')
+            pending = request._pending_by_product()
+            settling = values.get('resolution') in ('return', 'loss')
+            if settling:
+                request._check_role('ff_stock_transfer_request.group_transfer_request_manager')
             outstanding_lots = request._outstanding_lots()
             lines = []
             for line in request.line_ids:
                 product = line.product_id
-                remaining = max(shipped.get(product.id, 0.0) - received.get(product.id, 0.0), 0.0)
+                remaining = pending.get(product.id, 0.0)
                 if product.tracking != 'none' and remaining > 0:
                     for (product_id, lot_id), qty in outstanding_lots.items():
                         if product_id != product.id:
                             continue
                         lot = self.env['stock.lot'].sudo().browse(lot_id)
                         lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
-                                            'lot_key': lot.id, 'lot_reference': lot.name, 'quantity': qty}))
+                                            'lot_key': lot.id, 'lot_reference': lot.name, 'quantity': 0.0 if settling else qty}))
                 else:
-                    lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id, 'quantity': remaining}))
+                    lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id, 'quantity': 0.0 if settling else remaining}))
             values['line_ids'] = lines
         return values
 
@@ -113,7 +118,10 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             quantities[line.product_id] = quantities.get(line.product_id, 0.0) + line.quantity
         if set(quantities) != set(self.request_id.line_ids.product_id):
             raise ValidationError(_('All request products must be included in the receipt.'))
-        self.request_id._receive_quantities(quantities, self.discrepancy_reason, lot_quantities)
+        if self.resolution == 'receive':
+            self.request_id._receive_quantities(quantities, self.discrepancy_reason, lot_quantities)
+        else:
+            self.request_id._settle_discrepancy(quantities, lot_quantities, self.resolution, self.discrepancy_reason)
         return {'type': 'ir.actions.act_window_close'}
 
 

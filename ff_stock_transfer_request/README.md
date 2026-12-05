@@ -39,3 +39,7 @@ The automated suite covers unassigned staff mapped through POS, unauthorized POS
 - Odoo: 20.0 Community
 - License: LGPL-3
 - Maintainer: Flous Flow — https://flousflow.com
+
+
+### Discrepancy settlement
+A warehouse manager may return outstanding goods to the original source or explicitly approve inventory loss, with a mandatory reason. The wizard starts with zero quantities, requires actual lots/serials for tracked products, and records separate returned/lost quantities. Loss uses Odoo 20 native `stock.move.action_scrap`; no automatic write-off occurs. Legacy shared transit stock is blocked from automated settlement until reconciled; this version does not redistribute legacy stock. Runtime tests are required before deployment.

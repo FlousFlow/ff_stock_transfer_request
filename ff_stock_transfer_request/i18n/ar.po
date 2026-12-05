@@ -1442,3 +1442,94 @@ msgstr "حدد التشغيلات أو الأرقام التسلسلية الم�
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__lot_reference
 msgid "Lot / Serial Number"
 msgstr "رقم التشغيلة / الرقم التسلسلي"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only open receipt discrepancies can be settled."
+msgstr "يمكن تسوية فروق الاستلام المفتوحة فقط."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Select a valid discrepancy resolution."
+msgstr "حدد إجراء تسوية صالحًا."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "A reason is required to settle a discrepancy."
+msgstr "يجب إدخال سبب لتسوية الفرق."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Legacy shared transit stock must be reconciled before settlement."
+msgstr "يجب مطابقة مخزون الطريق المشترك القديم قبل التسوية."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Settlement quantity exceeds the outstanding discrepancy."
+msgstr "كمية التسوية تتجاوز الفرق المتبقي."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Enter at least one positive settlement quantity."
+msgstr "أدخل كمية تسوية موجبة واحدة على الأقل."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Configure a valid company inventory loss location."
+msgstr "حدد موقع عجز مخزون صالحًا للشركة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The inventory loss locations do not match the request."
+msgstr "مواقع حركة عجز المخزون لا تطابق الطلب."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The inventory loss was not validated. No stock was posted."
+msgstr "لم يتم اعتماد عجز المخزون. لم تُرحّل أي حركة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Receipt discrepancy settled (%(method)s). Reason: %(reason)s"
+msgstr "تمت تسوية فرق الاستلام (%(method)s). السبب: %(reason)s"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Return to Source"
+msgstr "إرجاع إلى المخزن الرئيسي"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Inventory Loss"
+msgstr "عجز المخزون"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Settle Receipt Discrepancy"
+msgstr "تسوية فرق الاستلام"

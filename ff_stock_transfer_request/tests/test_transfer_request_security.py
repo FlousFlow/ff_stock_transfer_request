@@ -414,3 +414,36 @@ class TestStockTransferRequestSecurity(TransactionCase):
         second = request._receive_quantities({product: 1}, lot_quantities={(product.id, lots[0].id): 1})
         self.assertEqual(second.move_line_ids.lot_id, lots[0])
         self.assertEqual(request.state, 'completed')
+
+    def test_discrepancy_return_and_loss_are_explicit(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Settlement Destination', 'code': 'STD', 'company_id': company.id,
+        })
+        destination._create_missing_pos_picking_types()
+        pos = self._create_pos(destination, 'Settlement POS')
+        product = self.env['product.product'].create({'name': 'Settlement Product', 'is_storable': True})
+        self.env['stock.quant']._update_available_quantity(product, source.lot_stock_id, 5)
+        request = self.env['ff.stock.transfer.request'].sudo().create({
+            'company_id': company.id, 'pos_config_id': pos.id,
+            'line_ids': [Command.create({
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 5,
+            })],
+        })
+        request.action_submit()
+        request._ship_quantities({product: 5})
+        request._receive_quantities({product: 2}, 'Three units not received.')
+        self.assertEqual(request.pending_receipt_qty, 3)
+        with self.assertRaises(ValidationError):
+            request._settle_discrepancy({product: 1}, {}, 'return', '')
+        request._settle_discrepancy({product: 1}, {}, 'return', 'Returned unopened.')
+        self.assertEqual(request.line_ids.settled_return_qty, 1)
+        self.assertEqual(request.pending_receipt_qty, 2)
+        request._settle_discrepancy({product: 2}, {}, 'loss', 'Approved shortage after investigation.')
+        self.assertEqual(request.line_ids.settled_loss_qty, 2)
+        self.assertEqual(request.pending_receipt_qty, 0)
+        self.assertEqual(request.state, 'completed')
+        self.assertTrue(request.loss_move_ids.is_scrap)
+        self.assertEqual(request.loss_move_ids.state, 'done')
