@@ -62,8 +62,24 @@ jobs:
           set -euo pipefail
           test -d "$ODOO_SOURCE/.git"
           test "$(git -C "$ODOO_SOURCE" remote get-url origin)" = "https://github.com/odoo/odoo.git"
-          git -C "$ODOO_SOURCE" fetch --quiet --depth=1 origin 20.0
-          odoo_ref="$(git -C "$ODOO_SOURCE" rev-parse FETCH_HEAD)"
+          # Use the existing local 20.0 commit without a network fetch in CI.
+          # Never use an unrelated HEAD or FETCH_HEAD from another branch.
+          export GIT_NO_LAZY_FETCH=1
+          odoo_ref=""
+          for ref in refs/remotes/origin/20.0 refs/heads/20.0; do
+            if candidate="$(git -C "$ODOO_SOURCE" rev-parse --verify "$ref^{commit}" 2>/dev/null)"; then
+              odoo_ref="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$odoo_ref" ]]; then
+            echo "::error::No cached Odoo 20.0 commit found. Update the local Odoo cache separately."
+            exit 1
+          fi
+          echo "Using cached Odoo 20.0 commit: $odoo_ref"
+          for core_path in addons odoo odoo-bin requirements.txt; do
+            git -C "$ODOO_SOURCE" cat-file -e "$odoo_ref:$core_path"
+          done
           mkdir -p "$GITHUB_WORKSPACE/odoo-core"
           git -C "$ODOO_SOURCE" archive --format=tar "$odoo_ref" -- addons odoo odoo-bin requirements.txt | tar -xf - -C "$GITHUB_WORKSPACE/odoo-core"
           echo "Odoo core commit: $odoo_ref" >> "$GITHUB_STEP_SUMMARY"
