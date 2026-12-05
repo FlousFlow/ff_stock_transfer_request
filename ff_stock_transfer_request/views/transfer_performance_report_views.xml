@@ -1,0 +1,66 @@
+<odoo>
+    <record id="view_transfer_performance_list" model="ir.ui.view">
+        <field name="name">ff.stock.transfer.performance.report.list</field><field name="model">ff.stock.transfer.performance.report</field>
+        <field name="arch" type="xml">
+            <list string="Transfer Performance Analysis" create="0" edit="0" delete="0" decoration-warning="overdue_count or discrepancy_count">
+                <field name="request_id"/><field name="destination_warehouse_id"/><field name="request_date"/>
+                <field name="state" widget="badge"/><field name="fulfillment_rate"/><field name="completion_days"/>
+                <field name="overdue_count"/><field name="in_transit_count" optional="show"/>
+                <field name="receipt_rate" optional="hide"/><field name="preparation_days" optional="hide"/>
+                <field name="source_warehouse_id" optional="hide"/><field name="user_id" optional="hide"/>
+                <field name="shipped_by" optional="hide"/><field name="received_by" optional="hide"/>
+                <field name="requested_delivery_date" optional="hide"/><field name="discrepancy_count" optional="hide"/>
+                <button name="action_open_request" type="object" icon="fa-external-link" string="Open Request"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_transfer_performance_pivot" model="ir.ui.view">
+        <field name="name">ff.stock.transfer.performance.report.pivot</field><field name="model">ff.stock.transfer.performance.report</field>
+        <field name="arch" type="xml">
+            <pivot string="Transfer Performance Analysis">
+                <field name="destination_warehouse_id" type="row"/>
+                <field name="request_count" type="measure"/><field name="open_count" type="measure"/>
+                <field name="overdue_count" type="measure"/><field name="fulfillment_rate" type="measure"/>
+                <field name="completion_days" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="view_transfer_performance_graph" model="ir.ui.view">
+        <field name="name">ff.stock.transfer.performance.report.graph</field><field name="model">ff.stock.transfer.performance.report</field>
+        <field name="arch" type="xml">
+            <graph string="Transfer Performance Analysis" type="bar">
+                <field name="destination_warehouse_id"/><field name="fulfillment_rate" type="measure"/>
+            </graph>
+        </field>
+    </record>
+    <record id="view_transfer_performance_search" model="ir.ui.view">
+        <field name="name">ff.stock.transfer.performance.report.search</field><field name="model">ff.stock.transfer.performance.report</field>
+        <field name="arch" type="xml">
+            <search string="Transfer Performance Analysis">
+                <field name="request_id"/><field name="destination_warehouse_id"/><field name="source_warehouse_id"/>
+                <field name="user_id"/><field name="shipped_by"/><field name="received_by"/><field name="state"/>
+                <filter name="request_period" string="Request Date" date="request_date"/>
+                <separator/>
+                <filter name="open" string="Open Requests" domain="[('open_count','=',1)]"/>
+                <filter name="overdue" string="Overdue Requests" domain="[('overdue_count','=',1)]"/>
+                <filter name="in_transit" string="Requests with Stock in Transit" domain="[('in_transit_count','=',1)]"/>
+                <filter name="discrepancies" string="Open Receipt Discrepancies" domain="[('discrepancy_count','=',1)]"/>
+                <filter name="short_shipment" string="Short Shipment Requests" domain="[('short_shipment_count','=',1)]"/>
+                <filter name="completed" string="Completed Requests" domain="[('completed_count','=',1)]"/>
+                <group>
+                    <filter name="group_branch" string="Branch Warehouse" context="{'group_by':'destination_warehouse_id'}"/>
+                    <filter name="group_source" string="Source Warehouse" context="{'group_by':'source_warehouse_id'}"/>
+                    <filter name="group_status" string="Status" context="{'group_by':'state'}"/>
+                    <filter name="group_month" string="Request Month" context="{'group_by':'request_date:month'}"/>
+                    <filter name="group_officer" string="Shipped By" context="{'group_by':'shipped_by'}"/>
+                    <filter name="group_receiver" string="Received By" context="{'group_by':'received_by'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_transfer_performance_report" model="ir.actions.act_window">
+        <field name="name">Transfer Performance Analysis</field><field name="res_model">ff.stock.transfer.performance.report</field>
+        <field name="view_mode">pivot,graph,list</field><field name="search_view_id" ref="view_transfer_performance_search"/>
+    </record>
+    <menuitem id="menu_transfer_performance_report" name="Transfer Performance Analysis" parent="menu_transfer_request_root" action="action_transfer_performance_report" sequence="80" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+</odoo>

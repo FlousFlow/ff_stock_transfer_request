@@ -35,6 +35,9 @@ msgstr "طلبات تحويل المخزون"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_request_root
 #: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_request_inventory
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__request_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 msgid "Requests"
 msgstr "الطلبات"
 
@@ -275,6 +278,8 @@ msgstr "مستخدم الطلب"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__source_warehouse_id
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 msgid "Source Warehouse"
 msgstr "مخزن المصدر"
 
@@ -287,6 +292,8 @@ msgstr "مخزن المصدر"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request__request_date
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 msgid "Request Date"
 msgstr "تاريخ الطلب"
 
@@ -890,6 +897,8 @@ msgstr "مفتوح"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 msgid "Status"
 msgstr "الحالة"
 
@@ -1855,6 +1864,8 @@ msgstr "انتقل إلى شركة الطلب قبل تنفيذ العملية."
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 msgid "Branch Warehouse"
 msgstr "مخزن الفرع"
 
@@ -2286,3 +2297,136 @@ msgstr "مسؤول الاستلام:"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
 msgid "Signature: __________________"
 msgstr "التوقيع: __________________"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__open_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Open Requests"
+msgstr "الطلبات المفتوحة"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__overdue_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Overdue Requests"
+msgstr "الطلبات المتأخرة"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__in_transit_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Requests with Stock in Transit"
+msgstr "طلبات بها بضاعة بالطريق"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__discrepancy_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Open Receipt Discrepancies"
+msgstr "فروق الاستلام المفتوحة"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__short_shipment_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Short Shipment Requests"
+msgstr "طلبات الشحن الجزئي"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__completed_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Completed Requests"
+msgstr "الطلبات المكتملة"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__product_line_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Product Lines"
+msgstr "بنود المنتجات"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__fulfilled_line_count
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Fully Shipped Product Lines"
+msgstr "بنود مشحونة بالكامل"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__fulfillment_rate
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Average Shipment Fulfillment (%)"
+msgstr "متوسط نسبة تلبية الشحن (%)"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__receipt_rate
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Average Net Receipt (%)"
+msgstr "متوسط نسبة صافي الاستلام (%)"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__preparation_days
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Average Preparation Days"
+msgstr "متوسط مدة التجهيز بالأيام"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_performance_report__completion_days
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Average Completion Days"
+msgstr "متوسط مدة التنفيذ بالأيام"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_performance_report
+#: model:ir.actions.act_window,name:ff_stock_transfer_request.action_transfer_performance_report
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Transfer Performance Analysis"
+msgstr "تحليل أداء التحويلات المخزنية"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Open Request"
+msgstr "فتح الطلب"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Request Month"
+msgstr "شهر الطلب"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Shipped By"
+msgstr "مسؤول الشحن"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_search
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
+msgid "Received By"
+msgstr "مسؤول الاستلام"
