@@ -1,0 +1,68 @@
+name: Odoo 20 addon checks
+on:
+  push:
+    branches: ['20.0']
+  pull_request:
+    branches: ['20.0']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/check_addon.py
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext
+          msgfmt --check --check-format -o /dev/null ff_stock_transfer_request/i18n/ar.po
+
+  odoo-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: odoo_test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U odoo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: odoo/odoo
+          ref: '20.0'
+          path: odoo-core
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libldap2-dev libsasl2-dev libssl-dev libpq-dev libxml2-dev libxslt1-dev libjpeg-dev zlib1g-dev libmagic1 libffi-dev
+      - name: Install Odoo requirements
+        run: python -m pip install -r odoo-core/requirements.txt
+      - name: Install addon and execute its tests on a fresh database
+        run: |
+          python odoo-core/odoo-bin -d ff_transfer_ci --db_host=127.0.0.1 --db_port=5432 --db_user=odoo --db_password=odoo_test --addons-path="$GITHUB_WORKSPACE/odoo-core/odoo/addons,$GITHUB_WORKSPACE/odoo-core/addons,$GITHUB_WORKSPACE" -i ff_stock_transfer_request --test-enable --test-tags /ff_stock_transfer_request --stop-after-init --without-demo=all --http-port=8070 --logfile="$RUNNER_TEMP/odoo-test.log" || { cat "$RUNNER_TEMP/odoo-test.log"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: odoo-test-log
+          path: ${{ runner.temp }}/odoo-test.log
+          if-no-files-found: ignore
