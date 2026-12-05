@@ -101,31 +101,33 @@ jobs:
           ln -sf "$python_bin/pip3.12" "$shim/pip"
           ln -sf "$python_bin/pip3.12" "$shim/pip3"
           echo "$shim" >> "$GITHUB_PATH"
-      - name: Install native dependencies for macOS
+      - name: Configure installed native dependencies for macOS
+        timeout-minutes: 2
         run: |
           set -euo pipefail
-          # Reuse installed libraries on the persistent Mac runner.
-          # Install only genuinely missing dependencies, without upgrading Homebrew.
-          missing=()
-          for formula in openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi pkgconf gettext; do
-            if ! brew list --versions "$formula" >/dev/null 2>&1; then
-              missing+=("$formula")
-            fi
-          done
-          if (( ${#missing[@]} )); then
-            printf 'Missing formula: %s\n' "${missing[@]}"
-            brew install "${missing[@]}"
-          else
-            echo "All native dependencies are already installed."
+          # Use the Apple Silicon runner's installed libraries directly.
+          # Do not invoke Homebrew package discovery or upgrade in this step.
+          opt=/opt/homebrew/opt
+          test -x "$opt/postgresql@17/bin/pg_config"
+          test -x "$opt/gettext/bin/msgfmt"
+          printf '%s\n' "$opt/postgresql@17/bin" "$opt/gettext/bin" >> "$GITHUB_PATH"
+          if [[ -x "$opt/libpq/bin/pg_config" ]]; then
+            echo "$opt/libpq/bin" >> "$GITHUB_PATH"
           fi
-          path="$(brew --prefix postgresql@17)/bin:$(brew --prefix libpq)/bin:$(brew --prefix gettext)/bin"
-          echo "$path" >> "$GITHUB_PATH"
+          if [[ -d "$opt/pkgconf/bin" ]]; then
+            echo "$opt/pkgconf/bin" >> "$GITHUB_PATH"
+          fi
           cppflags=""; ldflags=""; pkg_config_path=""
           for formula in openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi; do
-            prefix="$(brew --prefix "$formula")"
-            cppflags="$cppflags -I$prefix/include"
-            ldflags="$ldflags -L$prefix/lib"
-            pkg_config_path="$pkg_config_path:$prefix/lib/pkgconfig"
+            prefix="$opt/$formula"
+            if [[ -d "$prefix" ]]; then
+              echo "Using installed $formula at $prefix"
+              cppflags="$cppflags -I$prefix/include"
+              ldflags="$ldflags -L$prefix/lib"
+              pkg_config_path="${pkg_config_path:+$pkg_config_path:}$prefix/lib/pkgconfig"
+            else
+              echo "::notice::Optional build library $formula not present; pip will verify actual requirements."
+            fi
           done
           echo "CPPFLAGS=$cppflags" >> "$GITHUB_ENV"
           echo "LDFLAGS=$ldflags" >> "$GITHUB_ENV"
