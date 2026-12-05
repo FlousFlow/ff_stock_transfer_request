@@ -3350,5 +3350,5 @@ msgstr "قيد النقل"
 
 #. module: ff_stock_transfer_request
 #: model:ir.model,name:ff_stock_transfer_request.model_stock_quant
-msgid "Quants"
-msgstr "أرصدة المخزون التفصيلية"
+msgid "Quant"
+msgstr "رصيد المخزون التفصيلي"
