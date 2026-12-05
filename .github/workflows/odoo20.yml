@@ -39,13 +39,13 @@ jobs:
     runs-on: "ff-flousflow-ff-stock-transfer-request"
     timeout-minutes: 45
     steps:
-      - name: Start isolated PostgreSQL 16
+      - name: Start isolated PostgreSQL 17
         env:
           PG_SUPERUSER_PASSWORD: odoo_test
         run: |
           set -euo pipefail
-          brew list --versions postgresql@16 >/dev/null 2>&1 || brew install postgresql@16
-          pg_bin="$(brew --prefix postgresql@16)/bin"
+          brew list --versions postgresql@17 >/dev/null 2>&1 || brew install postgresql@17
+          pg_bin="$(brew --prefix postgresql@17)/bin"
           pg_data="$RUNNER_TEMP/ff-transfer-postgres-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           pg_port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
           printf '%s\n' "$PG_SUPERUSER_PASSWORD" > "$RUNNER_TEMP/ff-pg-password"
@@ -78,7 +78,7 @@ jobs:
       - name: Install native dependencies for macOS
         run: |
           brew install openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi pkgconf
-          path="$(brew --prefix postgresql@16)/bin:$(brew --prefix libpq)/bin:$(brew --prefix gettext)/bin"
+          path="$(brew --prefix postgresql@17)/bin:$(brew --prefix libpq)/bin:$(brew --prefix gettext)/bin"
           echo "$path" >> "$GITHUB_PATH"
           cppflags=""; ldflags=""; pkg_config_path=""
           for formula in openldap cyrus-sasl openssl@3 libpq libxml2 libxslt jpeg-turbo zlib libmagic libffi; do
@@ -123,7 +123,7 @@ jobs:
         if: always()
         run: |
           if [[ -n "${PGDATA:-}" && -d "$PGDATA" && "$PGDATA" == "$RUNNER_TEMP"/ff-transfer-postgres-* ]]; then
-            "$(brew --prefix postgresql@16)/bin/pg_ctl" -D "$PGDATA" -m fast stop || true
+            "$(brew --prefix postgresql@17)/bin/pg_ctl" -D "$PGDATA" -m fast stop || true
             rm -rf "$PGDATA"
           fi
           rm -f "$RUNNER_TEMP/ff-pg-password"
