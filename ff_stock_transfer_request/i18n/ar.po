@@ -221,6 +221,8 @@ msgstr "الكمية المستلمة"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__awaiting_receipt
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__expected_qty
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
 msgid "Awaiting Receipt"
 msgstr "في انتظار الاستلام"
 
@@ -403,6 +405,7 @@ msgstr "وحدة القياس"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_request_line__requested_qty
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__requested_qty
 msgid "Requested"
 msgstr "المطلوب"
 
@@ -1651,3 +1654,137 @@ msgstr "طريقة التسوية"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_move__transfer_loss_request_id
 msgid "Transfer Loss Request"
 msgstr "طلب عجز التحويل"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_list
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
+msgid "Branch"
+msgstr "الفرع"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Additional Options"
+msgstr "خيارات إضافية"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
+msgid "Awaiting Shipment"
+msgstr "بانتظار الشحن"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_search
+msgid "Open Discrepancies"
+msgstr "الفروق المفتوحة"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Receipt discrepancy is open. Confirm the remaining receipt or ask a manager to settle it."
+msgstr "يوجد فرق استلام مفتوح. أكد استلام المتبقي أو اطلب من المدير تسوية الفرق."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Waiting for the source warehouse to prepare the shipment."
+msgstr "بانتظار تجهيز الشحنة من المخزن الرئيسي."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Waiting for the branch receiver to confirm delivery."
+msgstr "بانتظار تأكيد الاستلام من الفرع."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+msgid "Enter the quantities physically prepared for shipment. Available stock is shown before confirmation."
+msgstr "أدخل الكميات المجهزة فعليًا للشحن. يظهر الرصيد المتاح قبل التأكيد."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+msgid "Confirm Shipment"
+msgstr "تأكيد الشحن"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+msgid "Confirm the actual quantities prepared for shipment?"
+msgstr "هل تؤكد الكميات المجهزة فعليًا للشحن؟"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_ship_wizard_form
+msgid "Fill Available Quantities"
+msgstr "تعبئة الكميات المتاحة"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Check the actual delivered quantities before confirming receipt."
+msgstr "راجع الكميات المستلمة فعليًا قبل التأكيد."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Only enter quantities to return or write off. A reason is required."
+msgstr "أدخل فقط الكميات المراد إرجاعها أو شطبها. السبب إلزامي."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Actual Quantity"
+msgstr "الكمية الفعلية"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Explain the difference or settlement"
+msgstr "وضح سبب الفرق أو التسوية"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Confirm Settlement"
+msgstr "تأكيد التسوية"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Confirm the actual delivered quantities?"
+msgstr "هل تؤكد الكميات المستلمة فعليًا؟"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Confirm this discrepancy settlement?"
+msgstr "هل تؤكد تسوية الفرق؟"
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
+msgid "Receive All"
+msgstr "استلام الكل"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__available_qty
+msgid "Available"
+msgstr "المتاح"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_ship_wizard_line__shortage_qty
+msgid "Shortage"
+msgstr "العجز"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard_line__difference_qty
+msgid "Remaining"
+msgstr "المتبقي"

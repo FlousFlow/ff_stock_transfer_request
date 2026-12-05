@@ -63,6 +63,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
                 "requested_qty": 1,
             })],
         })
+        self.assertEqual(request.with_user(user).allowed_pos_ids.ids, [pos.id])
+        self.assertEqual(self.env['ff.stock.transfer.request'].with_user(user).default_get(['company_id', 'pos_config_id'])['pos_config_id'], pos.id)
+        self.assertTrue(request.with_user(user).can_edit)
         other_pos = self._create_pos(destination, "Unauthorized Transfer Test POS")
         with self.assertRaises(AccessError):
             request.with_user(user).write({'pos_config_id': other_pos.id})
@@ -182,6 +185,11 @@ class TestStockTransferRequestSecurity(TransactionCase):
         request.with_user(requester).action_submit()
 
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == officer))
+        self.assertTrue(request.with_user(officer).can_ship)
+        self.assertFalse(request.with_user(requester).can_ship)
+        ship_defaults = self.env['ff.stock.transfer.ship.wizard'].with_user(officer).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])
+        self.assertEqual(ship_defaults['line_ids'][0][2]['available_qty'], 10)
+        self.assertEqual(ship_defaults['line_ids'][0][2]['requested_qty'], 5)
         wizard = self.env['ff.stock.transfer.ship.wizard'].with_user(officer).create({
             'request_id': request.id,
             'line_ids': [Command.create({'product_id': product.id, 'uom_id': product.uom_id.id, 'quantity': 0})],
@@ -352,6 +360,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
         })
         request.with_user(requester).action_submit()
 
+        self.env['res.lang']._activate_lang('ar_001')
+        self.env['ir.module.module'].search([('name', '=', 'ff_stock_transfer_request')])._update_translations(['ar_001'])
         with self.assertRaisesRegex(ValidationError, 'المتاح'):
             request.with_user(manager).with_context(lang='ar_001')._ship_quantities({product: 5})
         self.assertFalse(request.sudo().picking_ids)

@@ -20,12 +20,29 @@ class StockTransferRequestShipWizard(models.TransientModel):
             request._check_warehouse_access('source')
             values['request_id'] = request.id
             shipped = request._done_qty_by_product('ship')
-            values['line_ids'] = [(0, 0, {
-                'product_id': line.product_id.id,
-                'uom_id': line.product_id.uom_id.id,
-                'quantity': max(line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) - shipped.get(line.product_id.id, 0.0), 0.0),
-            }) for line in request.line_ids]
+            lines = []
+            for line in request.line_ids:
+                product = line.product_id
+                requested = max(line.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0), 0.0)
+                available = max(self.env['stock.quant'].sudo()._get_available_quantity(
+                    product, request.sudo().source_warehouse_id.lot_stock_id, allow_negative=False), 0.0)
+                lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
+                                     'requested_qty': requested, 'available_qty': available,
+                                     'quantity': min(requested, available)}))
+            values['line_ids'] = lines
         return values
+
+    def action_fill_available(self):
+        self.ensure_one()
+        self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+        self.request_id._check_warehouse_access('source')
+        for line in self.line_ids:
+            product = line.product_id
+            available = max(self.env['stock.quant'].sudo()._get_available_quantity(
+                product, self.request_id.sudo().source_warehouse_id.lot_stock_id, allow_negative=False), 0.0)
+            line.write({'available_qty': available, 'quantity': min(line.requested_qty, available)})
+        return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id,
+                'view_mode': 'form', 'target': 'new', 'name': _('Prepare & Ship')}
 
     def action_ship(self):
         self.ensure_one()
@@ -51,7 +68,15 @@ class StockTransferRequestShipWizardLine(models.TransientModel):
     wizard_id = fields.Many2one('ff.stock.transfer.ship.wizard', required=True, ondelete='cascade')
     product_id = fields.Many2one('product.product', string='Product', required=True, readonly=True)
     uom_id = fields.Many2one('uom.uom', string='UoM', required=True, readonly=True)
+    requested_qty = fields.Float('Requested', readonly=True, digits='Product Unit')
+    available_qty = fields.Float('Available', readonly=True, digits='Product Unit')
     quantity = fields.Float('Quantity to Ship', required=True, digits='Product Unit')
+    shortage_qty = fields.Float('Shortage', compute='_compute_shortage', digits='Product Unit')
+
+    @api.depends('requested_qty', 'quantity')
+    def _compute_shortage(self):
+        for line in self:
+            line.shortage_qty = max(line.requested_qty - line.quantity, 0.0)
 
 
 class StockTransferRequestReceiveWizard(models.TransientModel):
@@ -64,6 +89,14 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
     resolution = fields.Selection([('receive', 'Receive'), ('return', 'Return to Source'),
                                    ('loss', 'Inventory Loss')], default='receive', required=True)
     line_ids = fields.One2many('ff.stock.transfer.receive.wizard.line', 'wizard_id', string='Line')
+    has_difference = fields.Boolean(compute='_compute_has_difference')
+    has_tracking = fields.Boolean(compute='_compute_has_difference')
+
+    @api.depends('line_ids.expected_qty', 'line_ids.quantity', 'line_ids.lot_key')
+    def _compute_has_difference(self):
+        for wizard in self:
+            wizard.has_difference = any(line.uom_id and line.uom_id.compare(line.quantity, line.expected_qty) != 0 for line in wizard.line_ids)
+            wizard.has_tracking = any(wizard.line_ids.mapped('lot_key'))
 
     @api.model
     def default_get(self, fields_list):
@@ -84,17 +117,28 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             for line in request.line_ids:
                 product = line.product_id
                 remaining = pending.get(product.id, 0.0)
-                if product.tracking != 'none' and remaining > 0:
+                if product.tracking in ('lot', 'serial') and remaining > 0:
                     for (product_id, lot_id), qty in outstanding_lots.items():
                         if product_id != product.id:
                             continue
                         lot = self.env['stock.lot'].sudo().browse(lot_id)
                         lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id,
-                                            'lot_key': lot.id, 'lot_reference': lot.name, 'quantity': 0.0 if settling else qty}))
+                                            'lot_key': lot.id, 'lot_reference': lot.name, 'expected_qty': qty, 'quantity': 0.0 if settling else qty}))
                 else:
-                    lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id, 'quantity': 0.0 if settling else remaining}))
+                    lines.append((0, 0, {'product_id': product.id, 'uom_id': product.uom_id.id, 'expected_qty': remaining, 'quantity': 0.0 if settling else remaining}))
             values['line_ids'] = lines
         return values
+
+    def action_fill_receipt(self):
+        self.ensure_one()
+        self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
+        self.request_id._check_warehouse_access('receiver')
+        if self.settlement_mode:
+            raise ValidationError(_('Select a valid discrepancy resolution.'))
+        for line in self.line_ids:
+            line.quantity = line.expected_qty
+        return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id,
+                'view_mode': 'form', 'target': 'new', 'name': _('Confirm Receipt')}
 
     def action_receive(self):
         self.ensure_one()
@@ -113,10 +157,10 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             if not isfinite(line.quantity) or line.quantity < 0:
                 raise ValidationError(_('Receipt quantities cannot be negative.'))
             if line.lot_key:
-                if line.product_id.tracking == 'none':
+                if line.product_id.tracking not in ('lot', 'serial'):
                     raise ValidationError(_('Invalid lot or serial receipt quantity.'))
                 lot_quantities[key] = line.quantity
-            elif line.product_id.tracking != 'none' and line.quantity:
+            elif line.product_id.tracking in ('lot', 'serial') and line.quantity:
                 raise ValidationError(_('Select the actual lots or serial numbers for tracked products.'))
             quantities[line.product_id] = quantities.get(line.product_id, 0.0) + line.quantity
         if set(quantities) != set(self.request_id.line_ids.product_id):
@@ -139,4 +183,11 @@ class StockTransferRequestReceiveWizardLine(models.TransientModel):
     uom_id = fields.Many2one('uom.uom', string='UoM', required=True, readonly=True)
     lot_key = fields.Integer(readonly=True)
     lot_reference = fields.Char(string='Lot / Serial Number', readonly=True)
+    expected_qty = fields.Float('Awaiting Receipt', readonly=True, digits='Product Unit')
     quantity = fields.Float('Quantity Received', required=True, digits='Product Unit')
+    difference_qty = fields.Float('Remaining', compute='_compute_difference_qty', digits='Product Unit')
+
+    @api.depends('expected_qty', 'quantity')
+    def _compute_difference_qty(self):
+        for line in self:
+            line.difference_qty = line.expected_qty - line.quantity

@@ -220,9 +220,18 @@ class StockTransferRequest(models.Model):
                               default=lambda self: self.env.user, readonly=True, tracking=True)
     pos_config_id = fields.Many2one(
         'pos.config', string='Branch / Point of Sale', tracking=True,
-        domain="[('company_id', '=', company_id), ('active', '=', True)]",
+        domain="[('id', 'in', allowed_pos_ids)]",
         help='The destination branch is derived from this point of sale.',
     )
+    allowed_pos_ids = fields.Many2many('pos.config', compute='_compute_allowed_pos_ids', string='Allowed Branches')
+    can_edit = fields.Boolean(compute='_compute_ui_permissions')
+    can_submit = fields.Boolean(compute='_compute_ui_permissions')
+    can_ship = fields.Boolean(compute='_compute_ui_permissions')
+    can_receive = fields.Boolean(compute='_compute_ui_permissions')
+    can_settle = fields.Boolean(compute='_compute_ui_permissions')
+    can_cancel = fields.Boolean(compute='_compute_ui_permissions')
+    can_reorder = fields.Boolean(compute='_compute_ui_permissions')
+    can_stop_reorder = fields.Boolean(compute='_compute_ui_permissions')
     source_warehouse_id = fields.Many2one('stock.warehouse', string='Source Warehouse', required=True,
                                           default=lambda self: self._default_source_warehouse(),
                                           readonly=True, tracking=True, check_company=True)
@@ -283,6 +292,78 @@ class StockTransferRequest(models.Model):
     )
 
     @api.model
+    def _allowed_branch_pos(self, company):
+        if not company or (not self.env.su and company not in self.env.companies):
+            return self.env['pos.config']
+        domain = [('company_id', '=', company.id), ('active', '=', True),
+                  ('warehouse_id', '!=', False)]
+        if company.sudo().ff_transfer_request_main_warehouse_id:
+            domain.append(('warehouse_id', '!=', company.sudo().ff_transfer_request_main_warehouse_id.id))
+        if not self._is_manager():
+            domain.append(('transfer_request_user_ids', 'in', [self.env.uid]))
+        return self.env['pos.config'].sudo().search(domain)
+
+    @api.depends('company_id')
+    @api.depends_context('uid', 'company')
+    def _compute_allowed_pos_ids(self):
+        for record in self:
+            record.allowed_pos_ids = record._allowed_branch_pos(record.company_id)
+
+    @api.model
+    def default_get(self, fields_list):
+        vals = super().default_get(fields_list)
+        if 'pos_config_id' in fields_list and not vals.get('pos_config_id'):
+            company = self.env['res.company'].browse(vals.get('company_id') or self.env.company.id)
+            positions = self._allowed_branch_pos(company)
+            if len(positions) == 1:
+                vals['pos_config_id'] = positions.id
+                if 'destination_warehouse_id' in fields_list:
+                    vals['destination_warehouse_id'] = positions.warehouse_id.id
+        return vals
+
+    @api.depends('state', 'user_id', 'pos_config_id', 'source_warehouse_id', 'company_id',
+                 'shipped_by', 'reorder_enabled', 'picking_ids.state',
+                 'pos_config_id.transfer_request_user_ids', 'pos_config_id.transfer_request_receiver_ids',
+                 'source_warehouse_id.transfer_request_officer_ids')
+    @api.depends_context('uid', 'company')
+    def _compute_ui_permissions(self):
+        user = self.env.user
+        manager = self._is_manager()
+        prefix = 'ff_stock_transfer_request.group_transfer_request_'
+        requester = manager or user.has_group(prefix + 'user')
+        officer = manager or user.has_group(prefix + 'officer')
+        receiver = manager or user.has_group(prefix + 'receiver')
+        for record in self:
+            allowed = self.env.su or record.company_id in self.env.companies
+            pos = record.sudo().pos_config_id
+            source = record.sudo().source_warehouse_id
+            own = manager or (requester and record.user_id == user and user in pos.transfer_request_user_ids)
+            can_create = requester and (not record.id or own)
+            record.can_edit = allowed and can_create and record.state == 'draft'
+            record.can_submit = record.can_edit
+            record.can_ship = allowed and officer and record.state == 'submitted' and (manager or user in source.transfer_request_officer_ids)
+            record.can_receive = (allowed and receiver and record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')
+                                  and (manager or user in pos.transfer_request_receiver_ids) and (self.env.su or record.shipped_by != user))
+            record.can_settle = allowed and manager and record.state == 'receipt_discrepancy'
+            record.can_cancel = allowed and manager and record.state in ('draft', 'submitted') and not record.sudo().picking_ids.filtered(lambda p: p.state == 'done')
+            record.can_reorder = allowed and own and record.state == 'completed'
+            record.can_stop_reorder = allowed and own and record.reorder_enabled and record.state != 'draft'
+
+    @api.model
+    def action_open_requests(self):
+        action = self.env['ir.actions.act_window']._for_xml_id('ff_stock_transfer_request.action_transfer_request')
+        context = dict(self.env.context)
+        prefix = 'ff_stock_transfer_request.group_transfer_request_'
+        if self._is_manager():
+            context['search_default_open'] = 1
+        else:
+            for role, filter_name in [('user', 'my_requests'), ('officer', 'awaiting_ship'), ('receiver', 'awaiting_receipt')]:
+                if self.env.user.has_group(prefix + role):
+                    context['search_default_' + filter_name] = 1
+        action['context'] = context
+        return action
+
+    @api.model
     def _default_source_warehouse(self):
         return self.env.company.ff_transfer_request_main_warehouse_id
 
@@ -293,13 +374,15 @@ class StockTransferRequest(models.Model):
 
     @api.onchange('pos_config_id')
     def _onchange_pos_config_id(self):
-        self.destination_warehouse_id = self.pos_config_id.warehouse_id
+        self.destination_warehouse_id = self.pos_config_id.sudo().warehouse_id
 
     @api.onchange('company_id')
     def _onchange_company_id_pos_domain(self):
-        if self.pos_config_id.company_id != self.company_id:
-            self.pos_config_id = False
-            self.destination_warehouse_id = False
+        self.source_warehouse_id = self.company_id.sudo().ff_transfer_request_main_warehouse_id
+        if self.pos_config_id not in self._allowed_branch_pos(self.company_id):
+            positions = self._allowed_branch_pos(self.company_id)
+            self.pos_config_id = positions if len(positions) == 1 else False
+        self.destination_warehouse_id = self.pos_config_id.sudo().warehouse_id
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -323,6 +406,11 @@ class StockTransferRequest(models.Model):
             vals.setdefault('reorder_interval_days', 30)
             vals.setdefault('requested_delivery_date', False)
             vals.setdefault('line_ids', [])
+            if not vals.get('pos_config_id'):
+                company = self.env['res.company'].browse(vals.get('company_id') or self.env.company.id)
+                positions = self._allowed_branch_pos(company)
+                if len(positions) == 1:
+                    vals['pos_config_id'] = positions.id
             vals.setdefault('pos_config_id', False)
             vals['name'] = sequence.next_by_code('ff.stock.transfer.request') or 'New'
             vals.update({
@@ -458,7 +546,7 @@ class StockTransferRequest(models.Model):
         self.ensure_one()
         totals = defaultdict(float)
         for move, stage, sign in self._done_moves_with_sign():
-            if move.product_id.tracking == 'none':
+            if move.product_id.tracking not in ('lot', 'serial'):
                 continue
             for ml in move.move_line_ids:
                 if ml.lot_id:
@@ -715,7 +803,7 @@ class StockTransferRequest(models.Model):
         if picking.location_id != source or picking.location_dest_id != destination:
             raise ValidationError(_('The transfer locations do not match the request.'))
         if lot_quantities:
-            for move in picking.move_ids.filtered(lambda item: item.product_id.tracking != 'none'):
+            for move in picking.move_ids.filtered(lambda item: item.product_id.tracking in ('lot', 'serial')):
                 selected = {lot_id: qty for (product_id, lot_id), qty in lot_quantities.items()
                             if product_id == move.product_id.id and qty > 0}
                 move._do_unreserve()
@@ -753,7 +841,7 @@ class StockTransferRequest(models.Model):
         for move in picking.move_ids:
             if move.uom_id.compare(move.quantity, move.product_uom_qty) != 0:
                 raise ValidationError(_('The transfer could not reserve the full entered quantity.'))
-            if move.product_id.tracking != 'none' and any(not ml.lot_id for ml in move.move_line_ids):
+            if move.product_id.tracking in ('lot', 'serial') and any(not ml.lot_id for ml in move.move_line_ids):
                 raise ValidationError(_('The transfer requires reserved lot or serial numbers.'))
         picking.move_ids.picked = True
         picking.sudo().button_validate()
@@ -867,7 +955,7 @@ class StockTransferRequest(models.Model):
                     product, self._transit_location(), allow_negative=False)
                 if product.uom_id.compare(qty, available) > 0:
                     raise ValidationError(_('The received quantity exceeds available transit stock.'))
-            if product.tracking != 'none':
+            if product.tracking in ('lot', 'serial'):
                 selected_total = sum(amount for (pid, _lot), amount in lot_quantities.items() if pid == product.id)
                 if product.uom_id.compare(selected_total, qty) != 0:
                     raise ValidationError(_('Select the actual lots or serial numbers for tracked products.'))
@@ -938,7 +1026,7 @@ class StockTransferRequest(models.Model):
         for product, qty in quantities.items():
             if not isfinite(qty) or qty < 0 or product.uom_id.compare(qty, pending.get(product.id, 0)) > 0:
                 raise ValidationError(_('Settlement quantity exceeds the outstanding discrepancy.'))
-            if product.tracking != 'none':
+            if product.tracking in ('lot', 'serial'):
                 selected = sum(amount for (pid, _lot), amount in lot_quantities.items() if pid == product.id)
                 if product.uom_id.compare(selected, qty) != 0:
                     raise ValidationError(_('Select the actual lots or serial numbers for tracked products.'))
@@ -976,7 +1064,7 @@ class StockTransferRequest(models.Model):
             move._action_confirm(merge=False)
             if move.location_id != source or move.location_dest_id != destination:
                 raise ValidationError(_('The inventory loss locations do not match the request.'))
-            if product.tracking != 'none':
+            if product.tracking in ('lot', 'serial'):
                 move._do_unreserve()
                 for (product_id, lot_id), amount in lot_quantities.items():
                     if product_id != product.id or amount <= 0:

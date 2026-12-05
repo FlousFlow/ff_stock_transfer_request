@@ -47,3 +47,7 @@ A warehouse manager may return outstanding goods to the original source or expli
 Assignment changes require the Transfer Request Manager role and company membership validation. Native Inventory managers who also hold the request-manager role retain native menu access. Operational users still have the controlled request UI; menu visibility is not an access-control boundary.
 
 Native returns on request-linked pickings require the transfer manager role and normal Inventory permissions. Exchanges are handled as new requests. Shipment and receipt must be confirmed by different operational users; this intentionally enforces segregation of duties.
+
+
+### Operational UX
+The Requests menu opens a role-specific default filter; users may remove it to browse their authorized history. Single assigned branches are preselected. Draft entry shows product, unit and quantity only. Shipment and receipt wizards display requested/available/actual or outstanding/actual/difference quantities. The manager-only settlement view starts at zero. All stock execution remains server-validated. The interface uses standard Odoo XML, native widgets and transient models; no custom JavaScript.

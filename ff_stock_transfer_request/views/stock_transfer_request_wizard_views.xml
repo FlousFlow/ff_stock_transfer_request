@@ -1,11 +1,65 @@
 <odoo>
     <record id="view_transfer_ship_wizard_form" model="ir.ui.view">
-        <field name="name">ff.stock.transfer.ship.wizard.form</field><field name="model">ff.stock.transfer.ship.wizard</field>
-        <field name="arch" type="xml"><form string="Prepare &amp; Ship"><group><field name="request_id"/><field name="line_ids"><list editable="bottom" create="0" delete="0"><field name="product_id" force_save="1"/><field name="uom_id" force_save="1"/><field name="quantity" force_save="1"/></list></field></group><footer><button name="action_ship" type="object" string="Ship" class="btn-primary"/><button special="cancel" string="Cancel"/></footer></form></field>
+        <field name="name">ff.stock.transfer.ship.wizard.form</field>
+        <field name="model">ff.stock.transfer.ship.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Prepare &amp; Ship">
+                <group><field name="request_id" options="{'no_open': True}"/></group>
+                <div class="alert alert-info" role="status">Enter the quantities physically prepared for shipment. Available stock is shown before confirmation.</div>
+                <field name="line_ids">
+                    <list editable="bottom" create="0" delete="0" decoration-warning="shortage_qty &gt; 0" decoration-danger="quantity &gt; available_qty or quantity &lt; 0">
+                        <field name="product_id" force_save="1" options="{'no_open': True}"/>
+                        <field name="uom_id" force_save="1"/>
+                        <field name="requested_qty" force_save="1"/>
+                        <field name="available_qty" force_save="1"/>
+                        <field name="quantity" force_save="1"/>
+                        <field name="shortage_qty"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_ship" type="object" string="Confirm Shipment" class="btn-primary" confirm="Confirm the actual quantities prepared for shipment?"/>
+                    <button name="action_fill_available" type="object" string="Fill Available Quantities" class="btn-secondary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
     </record>
     <record id="view_transfer_receive_wizard_form" model="ir.ui.view">
-        <field name="name">ff.stock.transfer.receive.wizard.form</field><field name="model">ff.stock.transfer.receive.wizard</field>
-        <field name="arch" type="xml"><form string="Confirm Receipt"><group><field name="request_id"/><field name="settlement_mode" invisible="1" force_save="1"/><field name="resolution" invisible="not settlement_mode" groups="ff_stock_transfer_request.group_transfer_request_manager"/><field name="line_ids"><list editable="bottom" create="0" delete="0"><field name="product_id" force_save="1"/><field name="uom_id" force_save="1"/><field name="lot_key" column_invisible="1" force_save="1"/><field name="lot_reference" force_save="1"/><field name="quantity" force_save="1"/></list></field><field name="discrepancy_reason" required="settlement_mode" placeholder="Required if received quantities differ from the shipment"/></group><footer><button name="action_receive" type="object" string="Confirm" class="btn-primary" confirm="Confirm the entered quantities and selected operation?"/><button special="cancel" string="Cancel"/></footer></form></field>
+        <field name="name">ff.stock.transfer.receive.wizard.form</field>
+        <field name="model">ff.stock.transfer.receive.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Confirm Receipt">
+                <field name="settlement_mode" invisible="1" force_save="1"/>
+                <field name="has_difference" invisible="1"/>
+                <field name="has_tracking" invisible="1"/>
+                <group>
+                    <field name="request_id" options="{'no_open': True}"/>
+                    <field name="resolution" invisible="not settlement_mode" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+                </group>
+                <div class="alert alert-info" role="status" invisible="settlement_mode">Check the actual delivered quantities before confirming receipt.</div>
+                <div class="alert alert-warning" role="alert" invisible="not settlement_mode">Only enter quantities to return or write off. A reason is required.</div>
+                <field name="line_ids">
+                    <list editable="bottom" create="0" delete="0" decoration-warning="difference_qty &gt; 0" decoration-danger="difference_qty &lt; 0 or quantity &lt; 0">
+                        <field name="product_id" force_save="1" options="{'no_open': True}"/>
+                        <field name="uom_id" force_save="1"/>
+                        <field name="lot_key" column_invisible="1" force_save="1"/>
+                        <field name="lot_reference" column_invisible="not parent.has_tracking" force_save="1"/>
+                        <field name="expected_qty" force_save="1"/>
+                        <field name="quantity" string="Actual Quantity" force_save="1"/>
+                        <field name="difference_qty"/>
+                    </list>
+                </field>
+                <group invisible="not settlement_mode and not has_difference">
+                    <field name="discrepancy_reason" required="settlement_mode or has_difference" placeholder="Explain the difference or settlement"/>
+                </group>
+                <footer>
+                    <button name="action_receive" type="object" string="Confirm Receipt" class="btn-primary" invisible="settlement_mode" confirm="Confirm the actual delivered quantities?"/>
+                    <button name="action_receive" type="object" string="Confirm Settlement" class="btn-primary" invisible="not settlement_mode" confirm="Confirm this discrepancy settlement?"/>
+                    <button name="action_fill_receipt" type="object" string="Receive All" class="btn-secondary" invisible="settlement_mode"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
     </record>
     <record id="view_transfer_decline_wizard_form" model="ir.ui.view">
         <field name="name">ff.stock.transfer.decline.wizard.form</field>
