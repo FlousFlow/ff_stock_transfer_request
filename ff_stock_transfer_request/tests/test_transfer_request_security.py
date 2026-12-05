@@ -56,6 +56,13 @@ class TestStockTransferRequestSecurity(TransactionCase):
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(user).run()
         self.assertEqual(action['context']['search_default_my_work'], 1)
         self.assertFalse(action['context']['ff_is_source'])
+        for queue, filter_name in [('my_requests', 'my_requests'), ('awaiting_ship', 'awaiting_ship'),
+                                   ('awaiting_receipt', 'awaiting_receipt')]:
+            action = self.env.ref('ff_stock_transfer_request.action_transfer_queue_' + queue).with_user(user).run()
+            self.assertEqual(action['context']['search_default_' + filter_name], 1)
+            self.assertEqual(action['context']['ff_assigned_warehouse_id'], destination.id)
+        history = self.env.ref('ff_stock_transfer_request.action_transfer_queue_all').with_user(user).run()
+        self.assertFalse(any(key.startswith('search_default_') for key in history['context']))
         self.assertIn(product.uom_id, request.line_ids.allowed_uom_ids)
         other_pos = self.env["stock.warehouse"].create({"name": "Unauthorized Branch", "code": "UBR", "company_id": company.id})
         with self.assertRaises(AccessError):
