@@ -845,11 +845,15 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(settlement_action['views'][0][0], self.env.ref('ff_stock_transfer_request.view_transfer_settlement_wizard_form').id)
         Wizard = self.env[settlement_action['res_model']].with_context(**settlement_action['context'])
         self.assertEqual(set(k for k, _label in Wizard._fields['resolution'].selection), {'return', 'loss'})
-        wizard = Form(Wizard, view='ff_stock_transfer_request.view_transfer_settlement_wizard_form').save()
-        self.assertEqual(wizard.resolution, 'return')
-        wizard.resolution = 'loss'
-        wizard.discrepancy_reason = 'Approved shortage after investigation.'
-        wizard.line_ids.quantity = 2
+        form = Form(Wizard, view='ff_stock_transfer_request.view_transfer_settlement_wizard_form')
+        self.assertEqual(form.resolution, 'return')
+        with self.assertRaisesRegex(AssertionError, 'discrepancy_reason is a required field'):
+            form.save()
+        form.resolution = 'loss'
+        form.discrepancy_reason = 'Approved shortage after investigation.'
+        with form.line_ids.edit(0) as line:
+            line.quantity = 2
+        wizard = form.save()
         wizard.action_receive()
         self.assertEqual(request.line_ids.settled_loss_qty, 2)
         self.assertEqual(request.pending_receipt_qty, 0)
