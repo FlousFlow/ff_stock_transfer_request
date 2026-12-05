@@ -8,7 +8,7 @@
                 <field name="destination_warehouse_id" string="Branch"/>
                 <field name="request_date"/>
                 <field name="user_id" optional="hide"/>
-                <field name="source_warehouse_id" optional="hide"/>
+                <field name="source_warehouse_id" optional="show"/>
                 <field name="has_discrepancy" optional="show"/>
                 <field name="state" widget="badge"/>
                 <field name="next_step" string="Next Step" optional="show"/>
@@ -68,7 +68,7 @@
                         <group>
                             <field name="company_id" readonly="id != False" groups="base.group_multi_company"/>
                             <field name="destination_warehouse_id" string="Branch Warehouse" required="1" readonly="not can_edit or warehouse_locked" force_save="1" options="{'no_create': True, 'no_open': True}"/>
-                            <field name="source_warehouse_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="source_warehouse_id" readonly="not can_edit" options="{'no_create': True, 'no_open': True}"/>
                         </group>
                         <group>
                             <field name="user_id" readonly="1" invisible="state == 'draft'"/>
