@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.13',
+    'version': '20.0.1.0.14',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """

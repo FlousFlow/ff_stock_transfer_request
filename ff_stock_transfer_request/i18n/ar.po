@@ -1277,3 +1277,101 @@ msgstr "المتاح من %(product)s في مخزن المصدر هو %(availabl
 #: code:models/stock_transfer_request.py:1
 msgid "Only products on this request can be received."
 msgstr "يمكن استلام المنتجات المدرجة في هذا الطلب فقط."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Receipt Discrepancy Pending"
+msgstr "فروق الاستلام قيد التسوية"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Shipment Transit Location"
+msgstr "موقع البضاعة بالطريق للطلب"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Stock UoM"
+msgstr "وحدة قياس المخزون"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Invalid or duplicate transfer product lines."
+msgstr "بنود المنتجات غير صالحة أو مكررة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "All request products must be included in the receipt."
+msgstr "يجب تضمين جميع منتجات الطلب في الاستلام."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only draft request details can be supplied when creating a request."
+msgstr "لا يمكن إدخال سوى بيانات الطلب المسودة عند إنشائه."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Invalid reorder source request."
+msgstr "الطلب الأصلي لإعادة الطلب غير صالح."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The request company is not allowed."
+msgstr "غير مسموح بالوصول إلى شركة الطلب."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only the requesting user may edit this draft."
+msgstr "يمكن لمقدم الطلب فقط تعديل هذه المسودة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only unused draft requests can be deleted."
+msgstr "يمكن حذف الطلبات المسودة غير المستخدمة فقط."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Transfer request links are controlled by the request workflow."
+msgstr "يتم التحكم في روابط طلبات التحويل من خلال دورة العمل."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The transfer was not validated. Review stock availability and tracking details; no transfer was posted."
+msgstr "لم يتم اعتماد التحويل. راجع توافر المخزون وبيانات التتبع؛ لم يتم ترحيل أي تحويل."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The received quantity exceeds available transit stock."
+msgstr "كمية الاستلام تتجاوز المخزون المتاح بالطريق."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Partial receipt of tracked products requires explicit lot or serial selection. No stock was posted."
+msgstr "يتطلب الاستلام الجزئي للأصناف المتتبعة تحديد أرقام التشغيلات أو الأرقام التسلسلية. لم يتم ترحيل أي مخزون."

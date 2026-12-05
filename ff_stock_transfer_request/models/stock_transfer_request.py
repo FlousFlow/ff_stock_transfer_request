@@ -1,5 +1,8 @@
 from collections import defaultdict
 from math import isfinite
+import logging
+
+_logger = logging.getLogger(__name__)
 
 from odoo import Command, api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -51,12 +54,20 @@ class StockPicking(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.su and any(
+            vals.get('transfer_request_id') or vals.get('transfer_request_stage') for vals in vals_list
+        ):
+            raise AccessError(_('Transfer request links are controlled by the request workflow.'))
+        if not self.env.su:
+            vals_list = [dict(vals, transfer_request_id=False, transfer_request_stage=False) for vals in vals_list]
         pickings = super().create(vals_list)
         for picking in pickings:
             picking._link_return_to_transfer_request()
         return pickings
 
     def write(self, vals):
+        if not self.env.su and {'transfer_request_id', 'transfer_request_stage'}.intersection(vals):
+            raise AccessError(_('Transfer request links are controlled by the request workflow.'))
         result = super().write(vals)
         if not self.env.context.get('skip_return_request_link') and ('return_id' in vals or 'transfer_request_id' in vals):
             self._link_return_to_transfer_request()
@@ -64,18 +75,19 @@ class StockPicking(models.Model):
 
     def _link_return_to_transfer_request(self):
         for picking in self.filtered(lambda p: p.return_id.transfer_request_id and not p.transfer_request_id):
-            picking.with_context(skip_return_request_link=True).write({
+            picking.sudo().with_context(skip_return_request_link=True).write({
                 'transfer_request_id': picking.return_id.transfer_request_id.id,
                 'transfer_request_stage': 'return',
             })
         return True
 
     def button_validate(self):
+        requests = self.sudo().filtered('transfer_request_id').mapped('transfer_request_id')
+        for request in requests.sorted('id'):
+            request._lock_request()
         result = super().button_validate()
-        if result is True:
-            requests = self.filtered('transfer_request_id').mapped('transfer_request_id').sudo()
-            if requests:
-                requests._refresh_state()
+        if self.filtered(lambda picking: picking.state == 'done') and requests:
+            requests._refresh_state()
         return result
 
 
@@ -274,6 +286,17 @@ class StockTransferRequest(models.Model):
                     raise AccessError(_('The source warehouse is controlled by the configured main warehouse.'))
         return super().write(vals)
 
+    def _check_draft_edit(self):
+        self.ensure_one()
+        self._lock_request()
+        if self.state != 'draft':
+            raise UserError(_('Request lines can only be changed while the request is in draft.'))
+        if not self.env.su:
+            self.check_access('write')
+            self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+            if not self._is_manager() and self.user_id != self.env.user:
+                raise AccessError(_('Only the requesting user may edit this draft.'))
+
     def _lock_request(self):
         self.ensure_one()
         self.check_access('read')
@@ -294,41 +317,58 @@ class StockTransferRequest(models.Model):
         for record in self:
             record.picking_count = len(record.picking_ids)
 
-    def _done_qty_by_product(self, stage):
+    def _done_quantities(self):
         self.ensure_one()
-        result = defaultdict(float)
-        pickings = self.picking_ids.filtered(lambda p: p.transfer_request_stage == stage)
-        for move in pickings.move_ids.filtered(lambda m: m.state == 'done'):
-            result[move.product_id.id] += move.uom_id._compute_quantity(move.quantity, move.product_id.uom_id)
-        if stage == 'receive':
-            returned = self._done_qty_by_product('return')
-            for product_id, quantity in returned.items():
-                result[product_id] -= quantity
-        return result
+        totals = {'ship': defaultdict(float), 'receive': defaultdict(float)}
+        for move in self.sudo().picking_ids.move_ids.filtered(lambda item: item.state == 'done'):
+            original = move
+            sign = 1
+            seen = set()
+            while original.origin_returned_move_id and original.id not in seen:
+                seen.add(original.id)
+                original = original.origin_returned_move_id
+                sign = -sign
+            stage = original.picking_id.transfer_request_stage
+            if original.picking_id.transfer_request_id.id != self.id or stage not in totals:
+                # Historical return without a provable native origin is not guessed.
+                continue
+            totals[stage][move.product_id.id] += sign * move.uom_id._compute_quantity(
+                move.quantity, move.product_id.uom_id)
+        return totals
 
-    @api.depends('state', 'line_ids.requested_qty', 'line_ids.product_id', 'picking_ids.state', 'picking_ids.move_ids.quantity',
-                 'picking_ids.move_ids.state', 'picking_ids.move_ids.product_id')
+    def _done_qty_by_product(self, stage):
+        return self._done_quantities().get(stage, {})
+
+    @api.depends('state', 'line_ids.requested_qty', 'line_ids.product_id', 'line_ids.uom_id',
+                 'picking_ids.state', 'picking_ids.transfer_request_stage',
+                 'picking_ids.move_ids.quantity', 'picking_ids.move_ids.state',
+                 'picking_ids.move_ids.product_id', 'picking_ids.move_ids.origin_returned_move_id')
     def _compute_totals(self):
         for record in self:
-            shipped = record._done_qty_by_product('ship') if record.id else {}
-            received = record._done_qty_by_product('receive') if record.id else {}
-            requested = sum(line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) for line in record.line_ids if line.product_id and line.uom_id)
-            shipped_total = received_total = 0.0
+            totals = record._done_quantities() if record.id else {}
+            shipped, received = totals.get('ship', {}), totals.get('receive', {})
+            requested = shipped_total = received_total = pending_ship = pending_receipt = 0.0
             discrepancy = False
             for line in record.line_ids:
-                line.shipped_qty = shipped.get(line.product_id.id, 0.0)
-                line.received_qty = max(received.get(line.product_id.id, 0.0), 0.0)
-                shipped_total += line.shipped_qty
-                received_total += line.received_qty
-                discrepancy |= line.received_qty > line.shipped_qty or line.shipped_qty > line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
+                if not line.product_id or not line.uom_id:
+                    continue
+                qty = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
+                sent = shipped.get(line.product_id.id, 0.0)
+                got = received.get(line.product_id.id, 0.0)
+                requested += qty
+                shipped_total += sent
+                received_total += got
+                pending_ship += max(qty - sent, 0.0)
+                pending_receipt += max(sent - got, 0.0)
+                discrepancy |= got > sent or sent > qty or got < 0 or sent < 0
                 if record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy', 'completed'):
-                    discrepancy |= line.shipped_qty < line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id)
+                    discrepancy |= sent < qty
             record.total_requested_qty = requested
             record.total_shipped_qty = shipped_total
             record.total_received_qty = received_total
-            record.pending_ship_qty = max(requested - shipped_total, 0.0)
-            record.pending_receipt_qty = max(shipped_total - received_total, 0.0)
-            record.has_discrepancy = discrepancy or received_total < shipped_total and record.state in ('completed', 'receipt_discrepancy', 'cancelled')
+            record.pending_ship_qty = pending_ship
+            record.pending_receipt_qty = pending_receipt
+            record.has_discrepancy = discrepancy or bool(pending_receipt and record.receipt_confirmed)
 
     @api.constrains('source_warehouse_id', 'destination_warehouse_id', 'company_id', 'pos_config_id')
     def _check_warehouses(self):
@@ -486,7 +526,14 @@ class StockTransferRequest(models.Model):
         request = self.sudo()
         transit = request._transit_location()
         if stage == 'ship':
-            request.transit_location_id = transit
+            if not request.transit_location_id:
+                # A dedicated child transit location isolates this shipment's stock,
+                # without moving or modifying any existing stock quants.
+                transit = self.env['stock.location'].sudo().with_company(request.company_id).create({
+                    'name': request.name, 'location_id': transit.id,
+                    'usage': 'transit', 'company_id': request.company_id.id,
+                })
+                request.transit_location_id = transit
             picking_type = request.source_warehouse_id.out_type_id
             source, destination = request.source_warehouse_id.lot_stock_id, transit
         else:
@@ -512,6 +559,9 @@ class StockTransferRequest(models.Model):
                 'picking_type_id': picking_type.id,
                 'origin': request.name,
                 'procure_method': 'make_to_stock',
+                **({'move_orig_ids': [Command.set(request.outgoing_picking_ids.move_ids.filtered(
+                    lambda move: move.state == 'done' and move.product_id == product).ids)]}
+                   if stage == 'receive' else {}),
             }) for product, qty in quantities.items() if qty > 0],
         })
         picking.action_confirm()
@@ -532,8 +582,8 @@ class StockTransferRequest(models.Model):
 
     def _validate_picking(self, picking):
         result = picking.sudo().button_validate()
-        if result is not True:
-            raise UserError(_('Odoo requires additional native stock information (for example lot or serial numbers). Open the linked picking and complete it there.'))
+        if picking.state != 'done':
+            raise UserError(_('The transfer was not validated. Review stock availability and tracking details; no transfer was posted.'))
 
     def _ship_quantities(self, quantities):
         self.ensure_one()
@@ -554,14 +604,14 @@ class StockTransferRequest(models.Model):
         for product, qty in quantities.items():
             line = self.line_ids.filtered(lambda l: l.product_id == product)[:1]
             outstanding = line.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0)
-            if float_compare(qty, outstanding, precision_digits=6) > 0:
+            if float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) > 0:
                 raise ValidationError(_('Shipment quantity for %s exceeds the outstanding request quantity.', product.display_name))
             available_qty = self.env['stock.quant'].sudo()._get_available_quantity(
                 product,
                 self.source_warehouse_id.lot_stock_id,
                 allow_negative=False,
             )
-            if float_compare(qty, available_qty, precision_digits=6) > 0:
+            if float_compare(qty, available_qty, precision_rounding=product.uom_id.rounding) > 0:
                 raise ValidationError(_(
                     'Only %(available)s %(uom)s of %(product)s are available in the source warehouse. '
                     'You entered %(requested)s. Reduce the shipment quantity or replenish stock.',
@@ -613,9 +663,16 @@ class StockTransferRequest(models.Model):
             outstanding = shipped.get(product.id, 0.0) - received.get(product.id, 0.0)
             if not isfinite(qty) or qty < 0:
                 raise ValidationError(_('Receipt quantities cannot be negative.'))
-            if float_compare(qty, outstanding, precision_digits=6) > 0:
+            if float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) > 0:
                 raise ValidationError(_('Receipt quantity for %s exceeds the shipped quantity awaiting receipt.', product.display_name))
-            has_discrepancy |= float_compare(qty, outstanding, precision_digits=6) != 0
+            has_discrepancy |= float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) != 0
+            if qty > 0:
+                available = self.env['stock.quant'].sudo()._get_available_quantity(
+                    product, self._transit_location(), allow_negative=False)
+                if float_compare(qty, available, precision_rounding=product.uom_id.rounding) > 0:
+                    raise ValidationError(_('The received quantity exceeds available transit stock.'))
+                if product.tracking != 'none' and float_compare(qty, outstanding, precision_rounding=product.uom_id.rounding) != 0:
+                    raise ValidationError(_('Partial receipt of tracked products requires explicit lot or serial selection. No stock was posted.'))
         discrepancy_reason = (discrepancy_reason or '').strip()
         if has_discrepancy and not discrepancy_reason:
             raise ValidationError(_('Add a reason when the received quantities differ from the shipment.'))
@@ -628,7 +685,7 @@ class StockTransferRequest(models.Model):
             'received_by': self.env.uid,
             'received_at': fields.Datetime.now(),
             'receipt_confirmed': True,
-            'receipt_discrepancy_reason': discrepancy_reason or False,
+            'receipt_discrepancy_reason': discrepancy_reason or self.receipt_discrepancy_reason or False,
         })
         self._refresh_state()
         if picking:
@@ -645,7 +702,7 @@ class StockTransferRequest(models.Model):
         for record in self:
             record._compute_totals()
             if record.receipt_confirmed:
-                state = 'receipt_discrepancy' if any(line.awaiting_receipt > 0 for line in record.line_ids) else 'completed'
+                state = 'receipt_discrepancy' if any(float_compare(line.awaiting_receipt, 0.0, precision_rounding=line.product_id.uom_id.rounding) > 0 for line in record.line_ids) else 'completed'
             elif record.total_received_qty:
                 state = 'partially_received'
             elif record.total_shipped_qty:
@@ -656,6 +713,8 @@ class StockTransferRequest(models.Model):
             else:
                 state = record.state
             record.sudo().state = state
+            if state != 'completed' and record.next_reorder_date:
+                record.sudo().next_reorder_date = False
             if state == 'completed' and record.reorder_enabled and not record.next_reorder_date:
                 record.sudo().next_reorder_date = fields.Date.add(
                     fields.Date.context_today(record), days=record.reorder_interval_days or 30,
@@ -719,30 +778,34 @@ class StockTransferRequest(models.Model):
             '|', ('next_reorder_date', '=', False), ('next_reorder_date', '<=', today),
         ])
         for request in requests:
-            with self.env.cr.savepoint():
-                request._lock_request()
-                if not request.next_reorder_date:
+            try:
+                with self.env.cr.savepoint():
+                    request._lock_request()
+                    if not request.next_reorder_date:
+                        request.write({'next_reorder_date': fields.Date.add(today, days=request.reorder_interval_days)})
+                        continue
+                    if request.next_reorder_date > today:
+                        continue
+                    if not request.pos_config_id.active or request.user_id not in request.pos_config_id.transfer_request_user_ids:
+                        continue
+                    existing = self.sudo().search([
+                        ('reorder_parent_id', '=', request.id),
+                        ('state', 'not in', ('completed', 'cancelled', 'declined')),
+                    ], limit=1)
+                    if not existing:
+                        child = self.sudo().with_company(request.company_id).create(request._prepare_reorder_vals())
+                        request.message_post(
+                            body=_('Automatic reorder request %s was created.', child.name),
+                            subtype_xmlid='mail.mt_note',
+                        )
                     request.write({'next_reorder_date': fields.Date.add(today, days=request.reorder_interval_days)})
-                    continue
-                if request.next_reorder_date > today:
-                    continue
-                if not request.pos_config_id.active or request.user_id not in request.pos_config_id.transfer_request_user_ids:
-                    continue
-                existing = self.sudo().search([
-                    ('reorder_parent_id', '=', request.id),
-                    ('state', 'not in', ('completed', 'cancelled', 'declined')),
-                ], limit=1)
-                if not existing:
-                    child = self.sudo().with_company(request.company_id).create(request._prepare_reorder_vals())
-                    request.message_post(
-                        body=_('Automatic reorder request %s was created.', child.name),
-                        subtype_xmlid='mail.mt_note',
-                    )
-                request.write({'next_reorder_date': fields.Date.add(today, days=request.reorder_interval_days)})
+            except (UserError, AccessError, ValidationError):
+                _logger.exception('Automatic transfer reorder failed for request %s', request.id)
         return True
 
     def action_view_pickings(self):
         self.ensure_one()
+        self.check_access('read')
         return {
             'type': 'ir.actions.act_window', 'name': _('Stock Operations'),
             'res_model': 'stock.picking', 'view_mode': 'list,form',
@@ -757,10 +820,11 @@ class StockTransferRequestLine(models.Model):
 
     request_id = fields.Many2one('ff.stock.transfer.request', required=True, ondelete='cascade', index=True)
     company_id = fields.Many2one(related='request_id.company_id', store=True)
-    product_id = fields.Many2one('product.product', string='Product', required=True,
+    product_id = fields.Many2one('product.product', string='Product', required=True, check_company=True,
                                  domain="[('is_storable', '=', True), ('active', '=', True)]")
     uom_id = fields.Many2one('uom.uom', string='Product UoM', required=True)
     requested_qty = fields.Float('Requested Quantity', required=True, digits='Product Unit')
+    stock_uom_id = fields.Many2one(related='product_id.uom_id', string='Stock UoM', readonly=True)
     shipped_qty = fields.Float('Shipped Quantity', compute='_compute_quantities', store=False, digits='Product Unit')
     received_qty = fields.Float('Received Quantity', compute='_compute_quantities', store=False, digits='Product Unit')
     remaining_to_ship = fields.Float(compute='_compute_quantities', string='Remaining to Ship', digits='Product Unit')
@@ -772,20 +836,12 @@ class StockTransferRequestLine(models.Model):
         for request in self.env['ff.stock.transfer.request'].browse(
             sorted({vals['request_id'] for vals in vals_list if vals.get('request_id')})
         ):
-            request._lock_request()
-            if request.state != 'draft':
-                raise UserError(_('Request lines can only be changed while the request is in draft.'))
-            if not self.env.su:
-                request.check_access('write')
+            request._check_draft_edit()
         return super().create(vals_list)
 
     def unlink(self):
         for request in self.request_id.sorted('id'):
-            request._lock_request()
-            if request.state != 'draft':
-                raise UserError(_('Request lines can only be changed while the request is in draft.'))
-            if not self.env.su:
-                request.check_access('write')
+            request._check_draft_edit()
         return super().unlink()
 
     @api.constrains('request_id', 'product_id')
@@ -802,24 +858,22 @@ class StockTransferRequestLine(models.Model):
     def write(self, vals):
         protected_fields = {'request_id', 'product_id', 'uom_id', 'requested_qty'}
         if not self.env.su and protected_fields.intersection(vals):
-            for line in self.filtered(lambda item: item.request_id.state != 'draft'):
+            self.check_access('write')
+            parents = self.request_id
+            if vals.get('request_id'):
+                parents |= self.env['ff.stock.transfer.request'].browse(vals['request_id'])
+            for request in parents.sorted('id'):
+                request._lock_request()
+            for line in self:
                 changed = any(
                     line[field_name].id != value if field_name in {'request_id', 'product_id', 'uom_id'}
                     else line[field_name] != value
-                    for field_name, value in vals.items()
-                    if field_name in protected_fields
+                    for field_name, value in vals.items() if field_name in protected_fields
                 )
                 if changed:
-                    raise UserError(_('Request lines can only be changed while the request is in draft.'))
-        if protected_fields.intersection(vals):
-            for request in self.request_id.sorted('id'):
-                request._lock_request()
-        if not self.env.su and vals.get('request_id'):
-            target_request = self.env['ff.stock.transfer.request'].browse(vals['request_id']).exists()
-            if target_request:
-                target_request.check_access('write')
-                if target_request.state != 'draft':
-                    raise UserError(_('Request lines can only be changed while the request is in draft.'))
+                    line.request_id._check_draft_edit()
+                    if vals.get('request_id'):
+                        self.env['ff.stock.transfer.request'].browse(vals['request_id'])._check_draft_edit()
         return super().write(vals)
 
     @api.onchange('product_id')
@@ -827,19 +881,22 @@ class StockTransferRequestLine(models.Model):
         for line in self:
             line.uom_id = line.product_id.uom_id
 
-    @api.depends('requested_qty', 'product_id', 'request_id.picking_ids.state', 'request_id.picking_ids.move_ids.quantity',
+    @api.depends('requested_qty', 'product_id', 'uom_id', 'request_id.receipt_confirmed', 'request_id.picking_ids.state', 'request_id.picking_ids.move_ids.quantity',
                  'request_id.picking_ids.move_ids.state')
     def _compute_quantities(self):
+        quantities = {request.id: request._done_quantities() for request in self.request_id if request.id}
         for line in self:
-            shipped = received = 0.0
-            if line.request_id.id and line.product_id:
-                shipped = line.request_id._done_qty_by_product('ship').get(line.product_id.id, 0.0)
-                received = line.request_id._done_qty_by_product('receive').get(line.product_id.id, 0.0)
+            totals = quantities.get(line.request_id.id, {})
+            shipped = totals.get('ship', {}).get(line.product_id.id, 0.0)
+            received = totals.get('receive', {}).get(line.product_id.id, 0.0)
+            requested = line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) if line.product_id and line.uom_id else 0.0
             line.shipped_qty = shipped
             line.received_qty = received
-            line.remaining_to_ship = max(line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) - shipped, 0.0) if line.product_id else 0.0
+            line.remaining_to_ship = max(requested - shipped, 0.0)
             line.awaiting_receipt = max(shipped - received, 0.0)
-            line.has_discrepancy = received > shipped or shipped > (line.uom_id._compute_quantity(line.requested_qty, line.product_id.uom_id) if line.product_id else 0.0)
+            line.has_discrepancy = received > shipped or shipped > requested or (line.request_id.receipt_confirmed and received < shipped)
+
+    _unique_request_product = models.Constraint('UNIQUE(request_id, product_id)', 'A product can only appear once on a transfer request.')
 
     @api.constrains('requested_qty', 'product_id', 'uom_id')
     def _check_line(self):

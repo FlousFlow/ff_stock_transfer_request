@@ -78,6 +78,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
             self.fail(f"Submitting a draft request should allow its chatter post: {error}")
 
         self.assertEqual(request.state, "submitted")
+        with self.assertRaises((AccessError, UserError)):
+            request.with_user(user).unlink()
+        with self.assertRaises((AccessError, UserError)):
+            request.line_ids.with_user(user).unlink()
         self.assertEqual(request.destination_warehouse_id, destination)
         self.assertEqual(request.submitted_by, user)
         self.assertTrue(request.message_ids.filtered(
@@ -210,6 +214,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         request.invalidate_recordset()
         self.assertEqual(request.state, 'completed')
         self.assertEqual(request.pending_receipt_qty, 0)
+        self.assertTrue(request.transit_location_id)
+        self.assertEqual(shipment.location_dest_id, request.transit_location_id)
+        self.assertEqual(receipt.location_id, request.transit_location_id)
 
     def test_warehouse_officer_can_decline_only_with_a_reason(self):
         company = self.env.company

@@ -10,7 +10,7 @@ class ResCompany(models.Model):
         help='Main warehouse that prepares branch transfer requests for this company.',
     )
     ff_transfer_request_transit_location_id = fields.Many2one(
-        'stock.location', string='Transfer Transit Location',
+        'stock.location', string='Transfer Transit Location', check_company=True,
         domain="[('usage', '=', 'transit'), '|', ('company_id', '=', id), ('company_id', '=', False)]",
         help='Optional transit location. If empty, the company internal transit location is used.',
     )

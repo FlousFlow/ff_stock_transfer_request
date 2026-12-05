@@ -7,10 +7,10 @@
 1. A branch requester creates a request and selects an authorized POS branch. Its destination warehouse is derived from the standard POS stock configuration.
 2. A source-warehouse officer reviews the request and ships the full requested amount or a smaller final amount. The officer can decline before shipment and must enter a reason.
 3. The addon creates and validates a native shipment from the configured main warehouse to transit. It sends an Odoo activity to the receiving users assigned to that POS.
-4. A receiver records the actual quantities received. If they differ from the shipment, the receiver must enter a reason. The addon creates a native receipt for the actual quantity and closes the receipt decision.
+4. A receiver records the actual quantities received. If they differ from the shipment, the receiver must enter a reason. The addon creates a native receipt for the actual quantity. Outstanding stock remains in an explicit discrepancy state and may be received later.
 5. Requested, shipped, received, pending, and discrepancy quantities remain visible on the request; each linked picking is traceable.
 
-Requests may use products with lots or serial numbers. When Odoo requires tracking details, the linked native picking must be completed and validated through the standard inventory workflow.
+Tracked products require native Odoo validation. Partial tracked receipts are blocked until explicit lot/serial selection is implemented and tested. A failed validation rolls back the transfer.
 
 ## Configuration
 
@@ -27,7 +27,7 @@ The addon roles stay separate from general Inventory roles. Addon users have onl
 - Server-side checks and record rules scope requesters and receivers to POS assignments and officers to their configured source warehouse.
 - New requests always use that company's configured main warehouse as their source; creating a request is blocked until one is configured, and a client cannot submit from an arbitrary warehouse.
 - Historical requests remain valid without a POS link. Upgrade migration assigns a POS only when there is one unambiguous active POS for the destination warehouse, and migrates old default-warehouse assignments to the new explicit mappings.
-- Actual received quantities are validated against shipped quantities. A discrepancy reason is required when there is a shortage or overage. Unreceived stock remains in the transit location for follow-up; the addon does not silently scrap stock or post an accounting adjustment.
+- Actual received quantities are validated against shipped quantities. A discrepancy reason is required when there is a shortage or overage. New shipments use a dedicated child transit location per request. Unreceived stock remains there for follow-up; the addon does not silently scrap stock or post an accounting adjustment.
 - Product requests cannot contain duplicate product lines.
 
 ## Verification

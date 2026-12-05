@@ -9,11 +9,11 @@
                 <field name="user_id"/>
                 <field name="source_warehouse_id"/>
                 <field name="destination_warehouse_id"/>
-                <field name="total_requested_qty" sum="Requested"/>
-                <field name="total_shipped_qty" sum="Shipped"/>
-                <field name="total_received_qty" sum="Received"/>
-                <field name="pending_ship_qty"/>
-                <field name="pending_receipt_qty"/>
+                <field name="has_discrepancy"/>
+                
+                
+                
+                
                 <field name="state" widget="badge"/>
             </list>
         </field>
@@ -41,17 +41,17 @@
                     </div>
                     <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
                     <group>
-                        <field name="reorder_enabled" invisible="state != 'draft'"/>
-                        <field name="reorder_interval_days" invisible="not reorder_enabled or state != 'draft'"/>
+                        <field name="reorder_enabled" readonly="state != 'draft'"/>
+                        <field name="reorder_interval_days" invisible="not reorder_enabled" readonly="state != 'draft'"/>
                         <field name="next_reorder_date" invisible="not reorder_enabled" readonly="1"/>
                         <field name="reorder_parent_id" invisible="not reorder_parent_id" readonly="1"/>
                     </group>
                     <group>
                         <group>
                             <field name="user_id"/>
-                            <field name="company_id"/>
+                            <field name="company_id" readonly="id != False"/>
                             <field name="request_date"/>
-                            <field name="requested_delivery_date"/>
+                            <field name="requested_delivery_date" readonly="state != 'draft'"/>
                         </group>
                         <group>
                             <field name="pos_config_id" readonly="state != 'draft'" options="{'no_create': True}"/>
@@ -59,10 +59,11 @@
                             <field name="decline_reason" invisible="state != 'declined'"/>
                             <field name="receipt_discrepancy_reason" invisible="not receipt_discrepancy_reason"/>
                             <field name="receipt_confirmed" readonly="1"/>
+                            <field name="transit_location_id" invisible="not transit_location_id" readonly="1"/>
                             <field name="destination_warehouse_id" readonly="1"/>
-                            <field name="total_requested_qty"/>
-                            <field name="pending_ship_qty"/>
-                            <field name="pending_receipt_qty"/>
+                            
+                            
+                            
                         </group>
                     </group>
                     <notebook>
@@ -72,6 +73,7 @@
                                     <field name="product_id"/>
                                     <field name="uom_id"/>
                                     <field name="requested_qty"/>
+                                    <field name="stock_uom_id" readonly="1"/>
                                     <field name="shipped_qty" readonly="1"/>
                                     <field name="received_qty" readonly="1"/>
                                     <field name="remaining_to_ship" readonly="1"/>
