@@ -2339,8 +2339,8 @@ msgstr "حدد إجراء تسوية صالحًا."
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 #: code:addons/ff_stock_transfer_request/models/stock_balance_report.py:0
-msgid "Select an active branch warehouse different from the main warehouse."
-msgstr "حدد مخزن فرع نشطًا مختلفًا عن المخزن الرئيسي."
+msgid "Select an active destination warehouse."
+msgstr "حدد مخزن وجهة نشطًا."
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -3521,3 +3521,9 @@ msgstr "التقديم على أي حال"
 #: code:addons/ff_stock_transfer_request/wizard/stock_transfer_request_wizard.py:0
 msgid "Overlapping open stock requests acknowledged before submission."
 msgstr "تم الإقرار بوجود طلبات مخزنية مفتوحة متداخلة قبل التقديم."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Select an active source warehouse."
+msgstr "حدد مخزن مصدر نشطًا."
