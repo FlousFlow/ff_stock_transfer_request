@@ -1,4 +1,4 @@
-from odoo import fields, models, tools
+from odoo import api, fields, models, tools
 
 
 class StockBalanceReport(models.Model):
@@ -19,6 +19,40 @@ class StockBalanceReport(models.Model):
     available_qty = fields.Float('Available Quantity', readonly=True, digits='Product Unit', aggregator=False)
     in_transit_qty = fields.Float('In Transit Quantity', readonly=True, digits='Product Unit', aggregator=False,
                                   help='Net quantity shipped to this warehouse through transfer requests, not yet received, returned or settled as loss.')
+
+    @api.model
+    def _flush_balance_sources(self):
+        # SQL views have no ORM dependency graph. Make pending native stock
+        # changes visible before querying the report, even in one transaction.
+        self.env['stock.quant'].flush_model(['quantity', 'reserved_quantity', 'location_id', 'product_id', 'company_id'])
+        self.env['stock.location'].flush_model(['usage', 'warehouse_id'])
+        self.env['stock.warehouse'].flush_model(['active', 'company_id'])
+        self.env['stock.move'].flush_model(['state', 'quantity', 'uom_id', 'product_id', 'picking_id', 'origin_returned_move_id', 'transfer_loss_request_id'])
+        self.env['stock.picking'].flush_model(['transfer_request_id', 'transfer_request_stage'])
+        self.env['ff.stock.transfer.request'].flush_model(['state', 'company_id', 'destination_warehouse_id'])
+        self.env['ff.stock.transfer.request.line'].flush_model(['request_id', 'product_id'])
+        self.env['product.product'].flush_model(['default_code', 'barcode', 'product_tmpl_id'])
+        self.env['product.template'].flush_model(['uom_id'])
+        self.env['uom.uom'].flush_model(['factor'])
+
+    @api.model
+    @api.private
+    @api.readonly
+    def search_fetch(self, domain, field_names=None, offset=0, limit=None, order=None):
+        self._flush_balance_sources()
+        self.invalidate_model(flush=False)
+        return super().search_fetch(domain, field_names, offset=offset, limit=limit, order=order)
+
+    def read(self, fields=None, load='_classic_read'):
+        self._flush_balance_sources()
+        self.invalidate_recordset(flush=False)
+        return super().read(fields, load=load)
+
+    def export_data(self, fields_to_export):
+        self.check_access('read')
+        self._flush_balance_sources()
+        self.invalidate_recordset(flush=False)
+        return super().export_data(fields_to_export)
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)
@@ -107,3 +141,14 @@ class StockBalanceReport(models.Model):
                 JOIN product_template pt ON pt.id = pp.product_tmpl_id
             )
         """)
+
+
+
+class StockQuant(models.Model):
+    _inherit = 'stock.quant'
+
+    @api.model
+    def _update_available_quantity(self, *args, **kwargs):
+        result = super()._update_available_quantity(*args, **kwargs)
+        self.env['ff.stock.balance.report'].invalidate_model(flush=False)
+        return result

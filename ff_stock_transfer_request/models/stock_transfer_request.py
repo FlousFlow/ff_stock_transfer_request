@@ -1460,6 +1460,7 @@ class StockTransferRequest(models.Model):
                 record.sudo().next_reorder_date = fields.Date.add(
                     fields.Date.context_today(record), days=record.reorder_interval_days or 30,
                 )
+        self.env['ff.stock.balance.report'].invalidate_model(flush=False)
 
     def action_cancel(self):
         for record in self.sorted('id'):

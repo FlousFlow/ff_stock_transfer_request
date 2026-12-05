@@ -836,6 +836,7 @@ msgstr "الفرق: %s"
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__display_name
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_actions_act_window__display_name
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_ui_menu__display_name
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_quant__display_name
 msgid "Display Name"
 msgstr "الاسم المعروض"
 
@@ -997,6 +998,7 @@ msgstr "أيقونة تشير إلى نشاط استثنائي."
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_actions_act_window__id
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ir_ui_menu__id
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_quant__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -3345,3 +3347,8 @@ msgstr "نفد المخزون"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
 msgid "In Transit"
 msgstr "قيد النقل"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_stock_quant
+msgid "Quants"
+msgstr "أرصدة المخزون التفصيلية"

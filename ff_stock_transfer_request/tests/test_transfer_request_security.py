@@ -581,8 +581,13 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaises(AccessError):
             Report.with_user(employee).create({'warehouse_id': branch.id, 'product_id': product.id})
         self.assertEqual(Report.with_user(employee).search_count([('barcode', '=', '990000000001')]), 1)
-        # Standard export reads the same secured model, rather than exposing quants.
+        # Respect the standard export permission; do not grant it implicitly.
+        with self.assertRaises(UserError):
+            branch_row.export_data(['on_hand_qty', 'available_qty'])
+        employee.write({'group_ids': [Command.link(self.env.ref('base.group_allow_export').id)]})
         exported = branch_row.export_data(['on_hand_qty', 'available_qty'])
+        with self.assertRaises(AccessError):
+            source_row.with_user(employee).export_data(['on_hand_qty'])
         self.assertEqual(exported['datas'], [[25.0, 22.0]])
         employee.with_company(company).property_warehouse_id = source
         self.assertEqual(Report.with_user(employee).search(domain).warehouse_id, source)
@@ -712,14 +717,23 @@ class TestStockTransferRequestSecurity(TransactionCase):
         request._ship_quantities({product: 5})
         request._receive_quantities({product: 2}, 'Three units not received.')
         self.assertEqual(request.pending_receipt_qty, 3)
+        balances = self.env['ff.stock.balance.report']
+        domain = [('warehouse_id', '=', destination.id), ('product_id', '=', product.id)]
+        branch_balance = balances.search(domain)
+        self.assertEqual(branch_balance.in_transit_qty, 3)
+        self.assertEqual(branch_balance.on_hand_qty, 2)
         with self.assertRaises(ValidationError):
             request._settle_discrepancy({product: 1}, {}, 'return', '')
         request._settle_discrepancy({product: 1}, {}, 'return', 'Returned unopened.')
         self.assertEqual(request.line_ids.settled_return_qty, 1)
         self.assertEqual(request.pending_receipt_qty, 2)
+        self.assertEqual(balances.search(domain).in_transit_qty, 2)
         request._settle_discrepancy({product: 2}, {}, 'loss', 'Approved shortage after investigation.')
         self.assertEqual(request.line_ids.settled_loss_qty, 2)
         self.assertEqual(request.pending_receipt_qty, 0)
         self.assertEqual(request.state, 'completed')
         self.assertTrue(request.loss_move_ids.is_scrap)
         self.assertEqual(request.loss_move_ids.state, 'done')
+        self.assertEqual(balances.search(domain).in_transit_qty, 0)
+        self.assertEqual(balances.search(domain).on_hand_qty, 2)
+        self.assertEqual(balances.search([('warehouse_id', '=', source.id), ('product_id', '=', product.id)]).on_hand_qty, 1)
