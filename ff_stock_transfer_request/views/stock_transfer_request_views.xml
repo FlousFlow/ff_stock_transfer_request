@@ -157,7 +157,7 @@
         <field name="arch" type="xml">
             <search string="Stock Transfer Requests">
                 <field name="name"/><field name="destination_warehouse_id"/><field name="user_id"/>
-                <filter name="my_work" string="My Pending Work" domain="[('state', '=', 'submitted'), ('source_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))] if context.get('ff_is_source') else ['|', '&amp;', ('state', '=', 'draft'), ('user_id', '=', uid), '&amp;', ('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('destination_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
+                <filter name="my_work" string="My Pending Work" domain="['|', '&amp;', ('state', '=', 'submitted'), ('source_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False)), '|', '&amp;', ('state', '=', 'draft'), ('user_id', '=', uid), '&amp;', ('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('destination_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
                 <separator/>
                 <filter name="my_requests" string="My Requests" domain="[('user_id', '=', uid)]"/>
                 <filter name="awaiting_ship" string="Awaiting Shipment" domain="[('state', '=', 'submitted'), ('source_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
