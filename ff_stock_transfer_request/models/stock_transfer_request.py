@@ -438,13 +438,16 @@ class StockTransferRequest(models.Model):
     def action_open_requests(self, queue=None):
         self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         action = self.env['ir.actions.act_window']._for_xml_id('ff_stock_transfer_request.action_transfer_request')
-        context = {key: value for key, value in self.env.context.items() if not key.startswith('search_default_')}
+        context = {key: value for key, value in self.env.context.items()
+                   if not key.startswith(('search_default_', 'ff_assigned_warehouse_', 'ff_is_source', 'ff_setup_missing'))}
         manager = self._is_manager()
         assigned = self._assigned_warehouse(self.env.user, self.env.company)
         main = self.env.company.sudo().ff_transfer_request_main_warehouse_id
         is_source = bool(assigned and main and assigned == main)
         if queue == 'warehouse':
-            queue = 'all' if manager else None
+            # Record access already limits operational users to their warehouse.
+            # The history menu must not silently hide completed requests.
+            queue = 'all'
         queues = ('my_requests', 'awaiting_ship', 'awaiting_receipt', 'discrepancies', 'all')
         if queue and queue not in queues:
             raise UserError(_('Invalid request queue.'))
