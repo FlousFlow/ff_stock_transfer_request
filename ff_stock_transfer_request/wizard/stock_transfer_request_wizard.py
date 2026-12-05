@@ -60,6 +60,7 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
 
     request_id = fields.Many2one('ff.stock.transfer.request', string='Request', required=True, readonly=True)
     discrepancy_reason = fields.Text(string='Discrepancy Reason')
+    settlement_mode = fields.Boolean(readonly=True, default=False)
     resolution = fields.Selection([('receive', 'Receive'), ('return', 'Return to Source'),
                                    ('loss', 'Inventory Loss')], default='receive', required=True)
     line_ids = fields.One2many('ff.stock.transfer.receive.wizard.line', 'wizard_id', string='Line')
@@ -73,7 +74,9 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             request._check_warehouse_access('receiver')
             values['request_id'] = request.id
             pending = request._pending_by_product()
-            settling = values.get('resolution') in ('return', 'loss')
+            settling = values.get('settlement_mode', False)
+            if settling and values.get('resolution') not in ('return', 'loss'):
+                values['resolution'] = 'return'
             if settling:
                 request._check_role('ff_stock_transfer_request.group_transfer_request_manager')
             outstanding_lots = request._outstanding_lots()
@@ -118,6 +121,8 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
             quantities[line.product_id] = quantities.get(line.product_id, 0.0) + line.quantity
         if set(quantities) != set(self.request_id.line_ids.product_id):
             raise ValidationError(_('All request products must be included in the receipt.'))
+        if self.settlement_mode != (self.resolution in ('return', 'loss')):
+            raise ValidationError(_('Select a valid discrepancy resolution.'))
         if self.resolution == 'receive':
             self.request_id._receive_quantities(quantities, self.discrepancy_reason, lot_quantities)
         else:

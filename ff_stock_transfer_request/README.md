@@ -43,3 +43,5 @@ The automated suite covers unassigned staff mapped through POS, unauthorized POS
 
 ### Discrepancy settlement
 A warehouse manager may return outstanding goods to the original source or explicitly approve inventory loss, with a mandatory reason. The wizard starts with zero quantities, requires actual lots/serials for tracked products, and records separate returned/lost quantities. Loss uses Odoo 20 native `stock.move.action_scrap`; no automatic write-off occurs. Legacy shared transit stock is blocked from automated settlement until reconciled; this version does not redistribute legacy stock. Runtime tests are required before deployment.
+
+Assignment changes require the Transfer Request Manager role and company membership validation. Native Inventory managers who also hold the request-manager role retain native menu access. Operational users still have the controlled request UI; menu visibility is not an access-control boundary.

@@ -1533,3 +1533,31 @@ msgstr "عجز المخزون"
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Settle Receipt Discrepancy"
 msgstr "تسوية فرق الاستلام"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only transfer request managers can change transfer assignments."
+msgstr "يمكن لمديري طلبات التحويل فقط تعديل تعيينات التحويل."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Transfer assignees must belong to the company."
+msgstr "يجب أن ينتمي الموظفون المعينون إلى الشركة."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "The transfer locations do not match the request."
+msgstr "مواقع التحويل لا تطابق الطلب."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Serial numbers require whole quantities."
+msgstr "تتطلب الأرقام التسلسلية كميات صحيحة."

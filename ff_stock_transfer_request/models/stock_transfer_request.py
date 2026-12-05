@@ -9,6 +9,11 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools.float_utils import float_compare, float_is_zero, float_repr
 
 
+def _check_assignment_editor(env):
+    if not env.su and not env.user.has_group('ff_stock_transfer_request.group_transfer_request_manager'):
+        raise AccessError(_('Only transfer request managers can change transfer assignments.'))
+
+
 class PosConfig(models.Model):
     _inherit = 'pos.config'
 
@@ -28,6 +33,26 @@ class PosConfig(models.Model):
         help='Users responsible for confirming deliveries at this POS branch.',
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            for vals in vals_list:
+                if {'transfer_request_user_ids', 'transfer_request_receiver_ids'}.intersection(vals):
+                    _check_assignment_editor(self.env)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if {'transfer_request_user_ids', 'transfer_request_receiver_ids'}.intersection(vals):
+            _check_assignment_editor(self.env)
+        return super().write(vals)
+
+    @api.constrains('transfer_request_user_ids', 'transfer_request_receiver_ids', 'company_id')
+    def _check_transfer_assignment_companies(self):
+        for pos in self.sudo():
+            if any(pos.company_id not in user.company_ids
+                   for user in pos.transfer_request_user_ids | pos.transfer_request_receiver_ids):
+                raise ValidationError(_('Transfer assignees must belong to the company.'))
+
 
 class StockWarehouse(models.Model):
     _inherit = 'stock.warehouse'
@@ -38,6 +63,23 @@ class StockWarehouse(models.Model):
         domain="[('company_ids', 'in', company_id)]",
         help='Users allowed to review, ship, or decline requests sourced from this warehouse.',
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su and any('transfer_request_officer_ids' in vals for vals in vals_list):
+            _check_assignment_editor(self.env)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'transfer_request_officer_ids' in vals:
+            _check_assignment_editor(self.env)
+        return super().write(vals)
+
+    @api.constrains('transfer_request_officer_ids', 'company_id')
+    def _check_transfer_officer_companies(self):
+        for warehouse in self.sudo():
+            if any(warehouse.company_id not in user.company_ids for user in warehouse.transfer_request_officer_ids):
+                raise ValidationError(_('Transfer assignees must belong to the company.'))
 
 
 class StockMove(models.Model):
@@ -127,7 +169,7 @@ class IrUiMenu(models.Model):
             'ff_stock_transfer_request.group_transfer_request_receiver',
             'ff_stock_transfer_request.group_transfer_request_manager',
         )
-        if any(user.has_group(group) for group in addon_groups):
+        if not user.has_group('ff_stock_transfer_request.group_transfer_request_manager') and any(user.has_group(group) for group in addon_groups):
             transfer_menu = self.env.ref('stock.menu_stock_transfers', raise_if_not_found=False)
             if transfer_menu:
                 visible_ids.difference_update(
@@ -247,6 +289,11 @@ class StockTransferRequest(models.Model):
                     if parent.state != 'completed' or parent.user_id != self.env.user or parent.pos_config_id.id != vals.get('pos_config_id'):
                         raise AccessError(_('Invalid reorder source request.'))
             vals.setdefault('reorder_parent_id', False)
+            vals.setdefault('reorder_enabled', False)
+            vals.setdefault('reorder_interval_days', 30)
+            vals.setdefault('requested_delivery_date', False)
+            vals.setdefault('line_ids', [])
+            vals.setdefault('pos_config_id', False)
             vals['name'] = sequence.next_by_code('ff.stock.transfer.request') or 'New'
             vals.update({
                 'state': 'draft', 'receipt_confirmed': False, 'receipt_discrepancy_reason': False,
@@ -267,9 +314,13 @@ class StockTransferRequest(models.Model):
                 raise UserError(_('Configure the main source warehouse for this company before creating requests.'))
             vals['source_warehouse_id'] = source.id
             if vals.get('pos_config_id'):
-                pos = self.env['pos.config'].browse(vals['pos_config_id']).exists()
+                pos = self.env['pos.config'].sudo().browse(vals['pos_config_id']).exists()
                 if pos and pos.company_id.id == vals['company_id']:
                     vals['destination_warehouse_id'] = pos.warehouse_id.id
+                else:
+                    raise ValidationError(_('The selected point of sale must belong to the request company.'))
+            else:
+                raise UserError(_('Select a branch point of sale with a configured warehouse.'))
         records = super().create(vals_list)
         for record in records:
             if not record.pos_config_id or not record.destination_warehouse_id:
@@ -285,6 +336,8 @@ class StockTransferRequest(models.Model):
             'pending_ship_qty', 'pending_receipt_qty', 'has_discrepancy',
         }
         if set(vals) and set(vals) <= computed_fields:
+            if not self.env.su:
+                raise AccessError(_('Workflow and warehouse fields can only be changed by the request actions.'))
             return super().write(vals)
         if not self.env.su:
             allowed = {'line_ids', 'requested_delivery_date', 'reorder_enabled', 'reorder_interval_days', 'pos_config_id'}
@@ -461,13 +514,13 @@ class StockTransferRequest(models.Model):
             return True
         assigned = getattr(self.env.user, 'property_warehouse_id', self.env['stock.warehouse'])
         warehouse = self.destination_warehouse_id if role in ('requester', 'receiver', 'destination') else self.source_warehouse_id
-        if role in ('requester', 'receiver') and self.pos_config_id:
+        if role in ('requester', 'receiver') and self.sudo().pos_config_id:
             pos = self.sudo().pos_config_id
             allowed_users = pos.transfer_request_user_ids if role == 'requester' else pos.transfer_request_receiver_ids
-            if self.env.user in allowed_users:
+            if pos.active and pos.company_id.id == self.company_id.id and self.env.user in allowed_users:
                 return True
             raise AccessError(_('You are not assigned to this operation at the selected point of sale.'))
-        if role == 'destination' and self.pos_config_id:
+        if role == 'destination' and self.sudo().pos_config_id:
             pos = self.sudo().pos_config_id
             if self.env.user in (pos.transfer_request_user_ids | pos.transfer_request_receiver_ids):
                 return True
@@ -604,7 +657,7 @@ class StockTransferRequest(models.Model):
             source, destination = transit, request.destination_warehouse_id.lot_stock_id
         if not picking_type:
             raise UserError(_('The selected warehouse does not have a configured operation type.'))
-        picking = self.env['stock.picking'].sudo().create({
+        picking = self.env['stock.picking'].sudo().with_company(request.company_id).create({
             'picking_type_id': picking_type.id,
             'location_id': source.id,
             'location_dest_id': destination.id,
@@ -629,6 +682,8 @@ class StockTransferRequest(models.Model):
         })
         picking.action_confirm()
         picking.action_assign()
+        if picking.location_id != source or picking.location_dest_id != destination:
+            raise ValidationError(_('The transfer locations do not match the request.'))
         if lot_quantities:
             for move in picking.move_ids.filtered(lambda item: item.product_id.tracking != 'none'):
                 selected = {lot_id: qty for (product_id, lot_id), qty in lot_quantities.items()
@@ -672,7 +727,7 @@ class StockTransferRequest(models.Model):
                 raise ValidationError(_('The transfer requires reserved lot or serial numbers.'))
         picking.move_ids.picked = True
         picking.sudo().button_validate()
-        if picking.state != 'done':
+        if picking.state != 'done' or picking.backorder_ids.filtered(lambda item: item.state != 'cancel'):
             raise UserError(_('The transfer was not validated. Review stock availability and tracking details; no transfer was posted.'))
 
     def _ship_quantities(self, quantities):
@@ -692,6 +747,8 @@ class StockTransferRequest(models.Model):
             raise ValidationError(_('Enter at least one positive shipment quantity.'))
         shipped = self._done_qty_by_product('ship')
         for product, qty in quantities.items():
+            if product.tracking == 'serial' and qty != int(qty):
+                raise ValidationError(_('Serial numbers require whole quantities.'))
             line = self.line_ids.filtered(lambda l: l.product_id == product)[:1]
             outstanding = line.uom_id._compute_quantity(line.requested_qty, product.uom_id) - shipped.get(product.id, 0.0)
             if product.uom_id.compare(qty, outstanding) > 0:
@@ -753,6 +810,8 @@ class StockTransferRequest(models.Model):
             if not isfinite(qty) or qty < 0 or (product_id, lot_id) not in outstanding_lots:
                 raise ValidationError(_('Invalid lot or serial receipt quantity.'))
             product = self.env['product.product'].browse(product_id)
+            if product.tracking == 'serial' and qty not in (0, 1):
+                raise ValidationError(_('Serial numbers require whole quantities.'))
             if product.uom_id.compare(qty, outstanding_lots[(product_id, lot_id)]) > 0:
                 raise ValidationError(_('The selected lot or serial exceeds the shipped quantity.'))
         for line in self.line_ids:
@@ -761,6 +820,8 @@ class StockTransferRequest(models.Model):
             outstanding = pending.get(product.id, 0.0)
             if not isfinite(qty) or qty < 0:
                 raise ValidationError(_('Receipt quantities cannot be negative.'))
+            if product.tracking == 'serial' and qty != int(qty):
+                raise ValidationError(_('Serial numbers require whole quantities.'))
             if product.uom_id.compare(qty, outstanding) > 0:
                 raise ValidationError(_('Receipt quantity for %s exceeds the shipped quantity awaiting receipt.', product.display_name))
             has_discrepancy |= product.uom_id.compare(qty, outstanding) != 0
@@ -808,7 +869,7 @@ class StockTransferRequest(models.Model):
             'type': 'ir.actions.act_window', 'name': _('Settle Receipt Discrepancy'),
             'res_model': 'ff.stock.transfer.receive.wizard', 'view_mode': 'form',
             'target': 'new',
-            'context': {'default_request_id': self.id, 'default_resolution': 'return'},
+            'context': {'default_request_id': self.id, 'default_resolution': 'return', 'default_settlement_mode': True},
         }
 
     def _settle_discrepancy(self, quantities, lot_quantities, resolution, reason):
@@ -833,6 +894,8 @@ class StockTransferRequest(models.Model):
             if (product_id, lot_id) not in outstanding_lots or not isfinite(qty) or qty < 0:
                 raise ValidationError(_('Invalid lot or serial receipt quantity.'))
             product = self.env['product.product'].browse(product_id)
+            if product.tracking == 'serial' and qty not in (0, 1):
+                raise ValidationError(_('Serial numbers require whole quantities.'))
             if product.uom_id.compare(qty, outstanding_lots[(product_id, lot_id)]) > 0:
                 raise ValidationError(_('The selected lot or serial exceeds the shipped quantity.'))
         for product, qty in quantities.items():
