@@ -5,11 +5,10 @@
         <field name="arch" type="xml">
             <list string="Stock Transfer Requests" decoration-success="state == 'completed'" decoration-warning="state == 'receipt_discrepancy'" decoration-muted="state in ('cancelled', 'declined')">
                 <field name="name"/>
-                <field name="pos_config_id" string="Branch"/>
+                <field name="destination_warehouse_id" string="Branch"/>
                 <field name="request_date"/>
                 <field name="user_id" optional="hide"/>
                 <field name="source_warehouse_id" optional="hide"/>
-                <field name="destination_warehouse_id" optional="hide"/>
                 <field name="has_discrepancy" optional="show"/>
                 <field name="state" widget="badge"/>
                 <field name="activity_ids" widget="list_activity" optional="show"/>
@@ -37,7 +36,7 @@
                     <field name="can_ship" invisible="1"/><field name="can_receive" invisible="1"/>
                     <field name="can_settle" invisible="1"/><field name="can_cancel" invisible="1"/>
                     <field name="can_reorder" invisible="1"/><field name="can_stop_reorder" invisible="1"/>
-                    <field name="allowed_pos_ids" invisible="1"/>
+                    <field name="allowed_warehouse_ids" invisible="1"/><field name="warehouse_locked" invisible="1"/>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_view_pickings" type="object" class="oe_stat_button" icon="fa-exchange" invisible="not picking_count" groups="ff_stock_transfer_request.group_transfer_request_manager">
                             <field name="picking_count" widget="statinfo" string="Stock Operations"/>
@@ -56,9 +55,8 @@
                     <group>
                         <group>
                             <field name="company_id" readonly="id != False" groups="base.group_multi_company"/>
-                            <field name="pos_config_id" string="Branch" required="1" readonly="not can_edit" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="destination_warehouse_id" string="Branch Warehouse" required="1" readonly="not can_edit or warehouse_locked" force_save="1" options="{'no_create': True, 'no_open': True}"/>
                             <field name="source_warehouse_id" readonly="1" options="{'no_open': True}"/>
-                            <field name="destination_warehouse_id" invisible="1" readonly="1" force_save="1"/>
                         </group>
                         <group>
                             <field name="user_id" readonly="1" invisible="state == 'draft'"/>
@@ -122,16 +120,16 @@
         <field name="model">ff.stock.transfer.request</field>
         <field name="arch" type="xml">
             <search string="Stock Transfer Requests">
-                <field name="name"/><field name="pos_config_id"/><field name="user_id"/>
+                <field name="name"/><field name="destination_warehouse_id"/><field name="user_id"/>
                 <filter name="my_requests" string="My Requests" domain="[('user_id', '=', uid)]"/>
-                <filter name="awaiting_ship" string="Awaiting Shipment" domain="[('state', '=', 'submitted'), ('source_warehouse_id.transfer_request_officer_ids', 'in', [uid])]"/>
-                <filter name="awaiting_receipt" string="Awaiting Receipt" domain="[('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('pos_config_id.transfer_request_receiver_ids', 'in', [uid]), ('shipped_by', '!=', uid)]"/>
+                <filter name="awaiting_ship" string="Awaiting Shipment" domain="[('state', '=', 'submitted')]"/>
+                <filter name="awaiting_receipt" string="Awaiting Receipt" domain="[('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('shipped_by', '!=', uid)]"/>
                 <separator/>
                 <filter name="open" string="Open" domain="[('state', 'not in', ('completed', 'declined', 'cancelled'))]"/>
                 <separator/>
                 <filter name="discrepancies" string="Open Discrepancies" domain="[('state', '=', 'receipt_discrepancy')]"/>
                 <filter name="completed" string="Completed" domain="[('state', '=', 'completed')]"/>
-                <group><filter name="state" string="Status" context="{'group_by': 'state'}"/><filter name="destination" string="Branch" context="{'group_by': 'pos_config_id'}"/></group>
+                <group><filter name="state" string="Status" context="{'group_by': 'state'}"/><filter name="destination" string="Branch" context="{'group_by': 'destination_warehouse_id'}"/></group>
             </search>
         </field>
     </record>

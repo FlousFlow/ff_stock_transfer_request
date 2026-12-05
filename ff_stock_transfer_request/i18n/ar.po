@@ -1795,3 +1795,44 @@ msgstr "المتبقي"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Requested Unit"
 msgstr "وحدة الطلب"
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only an administrator can change the assigned warehouse."
+msgstr "يمكن لمسؤول النظام فقط تغيير المخزن المعين."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Assign a branch warehouse to your user before creating requests."
+msgstr "يجب تعيين مخزن فرع للمستخدم قبل إنشاء الطلبات."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "You can only request stock for your assigned warehouse."
+msgstr "يمكنك طلب البضاعة للمخزن المعين لك فقط."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Select an active branch warehouse different from the main warehouse."
+msgstr "حدد مخزن فرع نشطًا مختلفًا عن المخزن الرئيسي."
+
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Switch to the request company before performing this operation."
+msgstr "انتقل إلى شركة الطلب قبل تنفيذ العملية."
+
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
+msgid "Branch Warehouse"
+msgstr "مخزن الفرع"

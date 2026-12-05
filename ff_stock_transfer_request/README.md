@@ -51,3 +51,7 @@ Native returns on request-linked pickings require the transfer manager role and 
 
 ### Operational UX
 The Requests menu opens a role-specific default filter; users may remove it to browse their authorized history. Single assigned branches are preselected. Draft entry shows product, unit and quantity only. Shipment and receipt wizards display requested/available/actual or outstanding/actual/difference quantities. The manager-only settlement view starts at zero. All stock execution remains server-validated. The interface uses standard Odoo XML, native widgets and transient models; no custom JavaScript.
+
+
+### Warehouse-based staff assignment (20.0.1.0.22)
+Assign each employee's standard Default Warehouse (`res.users.property_warehouse_id`, provided by sale_stock) per company. The request user and receiver operate only at their assigned branch warehouse; the officer operates only at their assigned source warehouse. Managers can select a branch and oversee allowed companies. Switch to the relevant company before operational work. POS assignment and warehouse officer mapping screens are disabled, and no POS selection is required. Historical POS references and dependencies are retained for migration compatibility only. Existing assignments are not automatically copied into the authorization field: review and set users' Default Warehouse before upgrading. No historical stock moves or request destinations are changed.
