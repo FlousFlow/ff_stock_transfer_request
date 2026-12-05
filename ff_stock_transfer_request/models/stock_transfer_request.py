@@ -575,7 +575,7 @@ class StockTransferRequest(models.Model):
     def _done_qty_by_product(self, stage):
         return self._done_quantities().get(stage, {})
 
-    @api.depends('state', 'line_ids.requested_qty', 'line_ids.product_id', 'line_ids.uom_id',
+    @api.depends('state', 'receipt_confirmed', 'line_ids.requested_qty', 'line_ids.product_id', 'line_ids.uom_id',
                  'picking_ids.state', 'picking_ids.transfer_request_stage',
                  'picking_ids.move_ids.quantity', 'picking_ids.move_ids.state',
                  'picking_ids.move_ids.product_id', 'picking_ids.move_ids.origin_returned_move_id',
@@ -1089,7 +1089,7 @@ class StockTransferRequest(models.Model):
                 raise ValidationError(_('The inventory loss was not validated. No stock was posted.'))
 
     def _refresh_state(self):
-        for record in self:
+        for record in self.sudo():
             record._compute_totals()
             if record.receipt_confirmed:
                 state = 'receipt_discrepancy' if any(line.product_id.uom_id.compare(line.awaiting_receipt, 0.0) > 0 for line in record.line_ids) else 'completed'

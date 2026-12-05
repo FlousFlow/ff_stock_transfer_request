@@ -50,6 +50,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.with_user(user).allowed_warehouse_ids.ids, [pos.id])
         self.assertEqual(self.env['ff.stock.transfer.request'].with_user(user).default_get(['company_id', 'destination_warehouse_id'])['destination_warehouse_id'], pos.id)
         self.assertTrue(request.with_user(user).can_edit)
+        self.assertEqual(request.with_user(user).destination_warehouse_id.display_name, destination.display_name)
         with self.assertRaises(AccessError):
             user.with_user(user).write({'property_warehouse_id': source.id})
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(user).run()
