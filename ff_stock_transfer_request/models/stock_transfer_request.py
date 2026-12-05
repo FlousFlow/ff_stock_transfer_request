@@ -1309,6 +1309,13 @@ class StockTransferRequest(models.Model):
             record._notify_transfer(record.user_id | record._warehouse_officers(), _('Stock transfer cancelled'), _('Request %s was cancelled.', record.name))
         return True
 
+    def _open_transfer_form(self):
+        self.ensure_one()
+        self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'name': _('Stock Transfer Request'),
+                'res_model': self._name, 'res_id': self.id,
+                'view_mode': 'form', 'views': [(False, 'form')], 'target': 'current'}
+
     def action_request_remaining(self):
         self.ensure_one()
         self._lock_request()
@@ -1321,7 +1328,7 @@ class StockTransferRequest(models.Model):
             raise UserError(_('Only completed requests can be reordered.'))
         if self.remaining_request_id:
             self.remaining_request_id.check_access('read')
-            return self.remaining_request_id.get_formview_action()
+            return self.remaining_request_id._open_transfer_form()
         lines = [Command.create({'product_id': line.product_id.id, 'uom_id': line.product_id.uom_id.id,
                                  'requested_qty': line.remaining_to_ship})
                  for line in self.line_ids if line.product_id.uom_id.compare(line.remaining_to_ship, 0) > 0]
@@ -1333,7 +1340,7 @@ class StockTransferRequest(models.Model):
         child = self.sudo().with_company(self.company_id).create(vals)
         self.sudo().write({'remaining_request_id': child.id})
         self.sudo().message_post(body=_('Remaining quantities requested in %s.', child.name), subtype_xmlid='mail.mt_note')
-        return child.with_user(self.env.user).get_formview_action()
+        return child.with_user(self.env.user)._open_transfer_form()
 
     def _prepare_reorder_vals(self):
         self.ensure_one()
@@ -1367,11 +1374,11 @@ class StockTransferRequest(models.Model):
             ('state', 'not in', ('completed', 'cancelled', 'declined')),
         ], limit=1)
         if existing:
-            return existing.get_formview_action()
+            return existing._open_transfer_form()
         request = self.sudo().with_company(self.company_id).create(self._prepare_reorder_vals())
         request.with_user(self.env.user).check_access('read')
         self.sudo().message_post(body=_('A reorder request %s was created.', request.name), subtype_xmlid='mail.mt_note')
-        return request.with_user(self.env.user).get_formview_action()
+        return request.with_user(self.env.user)._open_transfer_form()
 
     @api.model
     def _cron_create_automatic_reorders(self):

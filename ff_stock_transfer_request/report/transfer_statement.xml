@@ -2,7 +2,7 @@
     <record id="action_report_transfer_statement" model="ir.actions.report">
         <field name="name">Stock Transfer Statement</field><field name="model">ff.stock.transfer.request</field>
         <field name="report_type">qweb-pdf</field><field name="report_name">ff_stock_transfer_request.report_transfer_statement</field>
-        <field name="report_file">ff_stock_transfer_request.report_transfer_statement</field>
+        
         <field name="binding_model_id" ref="model_ff_stock_transfer_request"/><field name="binding_type">report</field>
     </record>
     <template id="report_transfer_statement">
