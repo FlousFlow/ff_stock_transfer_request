@@ -133,20 +133,50 @@ class StockPicking(models.Model):
     def write(self, vals):
         if not self.env.su and {'transfer_request_id', 'transfer_request_stage'}.intersection(vals):
             raise AccessError(_('Transfer request links are controlled by the request workflow.'))
+        if not self.env.su and 'return_id' in vals:
+            target = self.env['stock.picking'].sudo().browse(vals['return_id'])
+            linked = self.sudo().filtered('transfer_request_id') | target.filtered('transfer_request_id')
+            for request in linked.mapped('transfer_request_id').with_user(self.env.user):
+                request._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+                request.check_access('read')
         result = super().write(vals)
-        if not self.env.context.get('skip_return_request_link') and ('return_id' in vals or 'transfer_request_id' in vals):
+        if 'return_id' in vals or 'transfer_request_id' in vals:
             self._link_return_to_transfer_request()
         return result
 
     def _link_return_to_transfer_request(self):
         for picking in self.filtered(lambda p: p.return_id.transfer_request_id and not p.transfer_request_id):
-            picking.sudo().with_context(skip_return_request_link=True).write({
+            if not self.env.su:
+                request = picking.sudo().return_id.transfer_request_id.with_user(self.env.user)
+                request._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+                request.check_access('read')
+            picking.sudo().write({
                 'transfer_request_id': picking.return_id.transfer_request_id.id,
                 'transfer_request_stage': 'return',
             })
         return True
 
+    def _check_native_transfer_access(self, return_only=False):
+        if self.env.su:
+            return
+        for picking in self.sudo().filtered('transfer_request_id'):
+            request = picking.transfer_request_id.with_user(self.env.user)
+            request._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+            request.check_access('read')
+            if return_only and picking.transfer_request_stage != 'return':
+                raise AccessError(_('Validate request shipments and receipts through the request workflow.'))
+
+    def action_return(self):
+        self._check_native_transfer_access()
+        return super().action_return()
+
+    def action_exchange(self):
+        if self.sudo().filtered('transfer_request_id'):
+            raise UserError(_('Create a new transfer request for exchanges.'))
+        return super().action_exchange()
+
     def button_validate(self):
+        self._check_native_transfer_access(return_only=True)
         requests = self.sudo().filtered('transfer_request_id').mapped('transfer_request_id')
         for request in requests.sorted('id'):
             request._lock_request()
@@ -783,6 +813,7 @@ class StockTransferRequest(models.Model):
     def action_confirm_receipt(self):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
+        self._check_receipt_separation()
         if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('There is no outstanding shipment to receive.'))
         self._check_warehouse_access('receiver')
@@ -792,11 +823,17 @@ class StockTransferRequest(models.Model):
             'target': 'new', 'context': {'default_request_id': self.id},
         }
 
+    def _check_receipt_separation(self):
+        self.ensure_one()
+        if not self.env.su and self.shipped_by == self.env.user:
+            raise AccessError(_('Shipment and receipt must be confirmed by different users.'))
+
     def _receive_quantities(self, quantities, discrepancy_reason=None, lot_quantities=None):
         self.ensure_one()
         self._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
         self._check_warehouse_access('receiver')
         self._lock_request()
+        self._check_receipt_separation()
         if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('This request no longer has an open receipt to confirm.'))
         pending = self._pending_by_product()

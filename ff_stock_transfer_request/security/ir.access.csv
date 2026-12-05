@@ -28,5 +28,4 @@ access_transfer_request_move_receiver_read,transfer.request.move.receiver.read,s
 access_transfer_request_move_manager_read,transfer.request.move.manager.read,stock.move,ff_stock_transfer_request.group_transfer_request_manager,r,"[('company_id', 'in', company_ids), ('picking_id.transfer_request_id', '!=', False)]"
 access_transfer_decline_wizard_officer,transfer decline wizard officer,ff.stock.transfer.decline.wizard,ff_stock_transfer_request.group_transfer_request_officer,crud,
 access_transfer_decline_wizard_manager,transfer decline wizard manager,ff.stock.transfer.decline.wizard,ff_stock_transfer_request.group_transfer_request_manager,crud,
-
 access_transfer_request_loss_move_manager,transfer.request.loss.move.manager,stock.move,ff_stock_transfer_request.group_transfer_request_manager,r,"[('company_id', 'in', company_ids), ('transfer_loss_request_id', '!=', False)]"
