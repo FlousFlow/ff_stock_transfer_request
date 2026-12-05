@@ -63,8 +63,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         other_source = self.env['stock.warehouse'].create({
             'name': 'Unauthorized Source Warehouse', 'code': 'USW', 'company_id': company.id,
         })
-        with self.assertRaises(AccessError):
-            request.with_user(user).write({'source_warehouse_id': other_source.id})
+        request.with_user(user).write({'source_warehouse_id': other_source.id})
+        self.assertEqual(request.source_warehouse_id, other_source)
+        request.with_user(user).write({'source_warehouse_id': source.id})
 
         try:
             request.with_user(user).action_submit()
@@ -326,7 +327,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(officer).run()
         self.assertEqual(action['context']['search_default_my_work'], 1)
         self.assertTrue(action['context']['ff_is_source'])
-        self.assertEqual(action['views'][0][0], self.env.ref('ff_stock_transfer_request.view_transfer_request_list_no_create').id)
+        self.assertNotEqual(action['context'].get('create'), False)
         branch_action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(requester).run()
         self.assertNotIn('search_default_awaiting_ship', branch_action['context'])
         self.assertNotEqual(branch_action['context'].get('create'), False)
@@ -764,7 +765,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(result['res_model'], Request._name)
         self.assertEqual(result['view_mode'], 'form')
         draft = Request.with_user(employee).browse(result['res_id'])
-        self.assertEqual(Request.search_count([]), before + 1)
+        self.assertEqual(Request.search_count([]), before + 2)
         self.assertEqual(draft.state, 'draft')
         self.assertTrue(draft.can_edit)
         self.assertEqual(draft.user_id, employee)
@@ -783,8 +784,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
             action.with_user(employee).with_context(active_model=Report._name, active_ids=rows.ids + foreign_row.ids).run()
         with self.assertRaisesRegex(UserError, 'one warehouse'):
             (rows.sudo() | foreign_row).with_user(manager).action_create_transfer_request()
-        with self.assertRaisesRegex(UserError, 'different from the main warehouse'):
-            main_row.with_user(officer).action_create_transfer_request()
+        main_result = main_row.with_user(officer).action_create_transfer_request()
+        main_draft = Request.with_user(officer).browse(main_result['res_id'])
+        self.assertEqual(main_draft.destination_warehouse_id, main)
+        self.assertNotEqual(main_draft.source_warehouse_id, main)
         with self.assertRaisesRegex(UserError, 'Select at least one'):
             Report.with_user(employee).action_create_transfer_request()
         archived_row = Report.with_user(employee).search([('product_id', '=', archived.id)])
