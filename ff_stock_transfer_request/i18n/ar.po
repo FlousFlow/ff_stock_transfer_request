@@ -2430,3 +2430,21 @@ msgstr "مسؤول الشحن"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_performance_list
 msgid "Received By"
 msgstr "مسؤول الاستلام"
+
+
+#. module: ff_stock_transfer_request
+#: model:res.groups,name:ff_stock_transfer_request.group_transfer_request_user
+msgid "User"
+msgstr "مستخدم"
+
+
+#. module: ff_stock_transfer_request
+#: model:res.groups,name:ff_stock_transfer_request.group_transfer_request_manager
+msgid "Manager"
+msgstr "مدير"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_queue_all
+msgid "Warehouse Requests"
+msgstr "طلبات المخزن"

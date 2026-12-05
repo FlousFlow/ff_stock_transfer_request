@@ -146,16 +146,16 @@ class TestStockTransferRequestSecurity(TransactionCase):
         )
         officer = make_user(
             'Main Warehouse Officer', 'partial-transfer-officer',
-            ['ff_stock_transfer_request.group_transfer_request_officer'],
+            ['ff_stock_transfer_request.group_transfer_request_user'],
         )
-        self.assertTrue(officer.has_group('ff_stock_transfer_request.group_transfer_request_officer'))
+        self.assertTrue(officer.has_group('ff_stock_transfer_request.group_transfer_request_user'))
         officer.with_company(company).property_warehouse_id = source
-        second_officer = make_user('Second Officer', 'partial-transfer-second-officer', ['ff_stock_transfer_request.group_transfer_request_officer'])
+        second_officer = make_user('Second Officer', 'partial-transfer-second-officer', ['ff_stock_transfer_request.group_transfer_request_user'])
         second_officer.with_company(company).property_warehouse_id = source
         manager = make_user('Transfer Manager', 'partial-transfer-manager', ['ff_stock_transfer_request.group_transfer_request_manager'])
         receiver = make_user(
             'Branch Receiver', 'partial-transfer-receiver',
-            ['ff_stock_transfer_request.group_transfer_request_receiver'],
+            ['ff_stock_transfer_request.group_transfer_request_user'],
         )
         pos = self._assign_warehouse(
             destination, 'Partial Transfer POS', requesters=requester, receivers=receiver,
@@ -173,7 +173,13 @@ class TestStockTransferRequestSecurity(TransactionCase):
             })],
         })
         self.assertIn(officer, request._warehouse_officers())
+        self.assertFalse(request.with_user(officer).has_access('read'))
+        self.assertFalse(request.with_user(receiver).has_access('read'))
         request.with_user(requester).action_submit()
+        self.assertTrue(request.with_user(receiver).has_access('read'))
+        self.assertTrue(request.with_user(officer).has_access('read'))
+        with self.assertRaises((AccessError, UserError)):
+            request.with_user(receiver).write({'requested_delivery_date': False})
 
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == officer))
         self.assertTrue(request.with_user(officer).can_ship)
@@ -232,11 +238,17 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaises(AccessError):
             self.env['ff.stock.transfer.performance.report'].with_user(requester).search([])
         self.assertTrue(request.with_user(receiver).can_receive)
+        self.assertTrue(request.with_user(requester).can_receive)
+        self.assertFalse(request.with_user(officer).can_receive)
+        with self.assertRaises(AccessError):
+            request.with_user(officer).action_confirm_receipt()
+        with self.assertRaises(AccessError):
+            request.with_user(receiver).action_fill_prepared_shipment()
         receipt_defaults = self.env['ff.stock.transfer.receive.wizard'].with_user(receiver).with_context(default_request_id=request.id).default_get(['request_id', 'line_ids'])
         self.assertEqual(receipt_defaults['line_ids'][0][2]['expected_qty'], 3)
         self.assertEqual(receipt_defaults['line_ids'][0][2]['quantity'], 0)
         self.assertFalse(request.sudo().activity_search([ship_type]))
-        self.assertEqual(request.sudo().activity_search([receive_type]).user_id, receiver)
+        self.assertEqual(set(request.sudo().activity_search([receive_type]).user_id.ids), {receiver.id, requester.id})
         self.assertTrue(self.env['mail.message'].sudo().search_count([('model', '=', request._name), ('res_id', '=', request.id), ('partner_ids', 'in', [requester.partner_id.id]), ('message_type', '=', 'user_notification')]))
         self.assertTrue(request.has_discrepancy)
         self.assertTrue(request.sudo().activity_ids.filtered(lambda activity: activity.user_id == receiver))
@@ -254,7 +266,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_discrepancy']).user_id, manager)
         self.assertTrue(request.has_discrepancy)
         self.assertEqual(request.receipt_discrepancy_reason, 'One unit was missing at the branch.')
-        request.with_user(receiver)._receive_quantities({product: 1})
+        request.with_user(requester)._receive_quantities({product: 1})
         request.invalidate_recordset()
         self.assertEqual(request.state, 'completed')
         self.assertEqual(request.pending_receipt_qty, 0)
@@ -294,7 +306,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
             'company_id': company.id, 'company_ids': [Command.set([company.id])],
             'group_ids': [Command.set([
                 self.env.ref('base.group_user').id,
-                self.env.ref('ff_stock_transfer_request.group_transfer_request_officer').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id,
             ])],
         })
         officer.with_company(company).property_warehouse_id = source
@@ -303,7 +315,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
             'company_id': company.id, 'company_ids': [Command.set([company.id])],
             'group_ids': [Command.set([
                 self.env.ref('base.group_user').id,
-                self.env.ref('ff_stock_transfer_request.group_transfer_request_receiver').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id,
             ])],
         })
         pos = self._assign_warehouse(destination, 'Decline Test POS', requester, receiver)
@@ -411,7 +423,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
             request.with_user(manager).with_context(lang='ar_001')._ship_quantities({product: 5})
         self.assertFalse(request.sudo().picking_ids)
 
-    def test_standard_transfer_menus_are_hidden_only_for_addon_users(self):
+    def test_standard_transfer_menus_preserve_native_stock_access(self):
         company = self.env.company
         transfer_user = self.env['res.users'].create({
             'name': 'Transfer Menu User', 'login': 'transfer-menu-user',
@@ -432,7 +444,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         })
         transfer_menu = self.env.ref('stock.menu_stock_transfers')
         Menu = self.env['ir.ui.menu']
-        self.assertNotIn(transfer_menu.id, Menu.with_user(transfer_user)._visible_menu_ids())
+        self.assertIn(transfer_menu.id, Menu.with_user(transfer_user)._visible_menu_ids())
         self.assertIn(transfer_menu.id, Menu.with_user(stock_user)._visible_menu_ids())
 
     def test_tracked_receipt_selects_exact_shipped_lot(self):

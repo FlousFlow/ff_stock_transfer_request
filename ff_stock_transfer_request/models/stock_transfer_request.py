@@ -19,7 +19,7 @@ class ResUsers(models.Model):
 
     def write(self, vals):
         if 'property_warehouse_id' in vals and not self.env.su:
-            roles = ('user', 'officer', 'receiver', 'manager')
+            roles = ('user', 'manager')
             if (any(self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_' + role) for role in roles)
                     and not self.env.user.has_group('base.group_erp_manager')):
                 raise AccessError(_('Only an administrator can change the assigned warehouse.'))
@@ -201,27 +201,6 @@ class StockPicking(models.Model):
         return result
 
 
-class IrUiMenu(models.Model):
-    _inherit = 'ir.ui.menu'
-
-    @api.model
-    def _visible_menu_ids(self, debug=False):
-        visible_ids = set(super()._visible_menu_ids(debug))
-        user = self.env.user
-        addon_groups = (
-            'ff_stock_transfer_request.group_transfer_request_user',
-            'ff_stock_transfer_request.group_transfer_request_officer',
-            'ff_stock_transfer_request.group_transfer_request_receiver',
-            'ff_stock_transfer_request.group_transfer_request_manager',
-        )
-        if not user.has_group('ff_stock_transfer_request.group_transfer_request_manager') and any(user.has_group(group) for group in addon_groups):
-            transfer_menu = self.env.ref('stock.menu_stock_transfers', raise_if_not_found=False)
-            if transfer_menu:
-                visible_ids.difference_update(
-                    self.sudo().search([('id', 'child_of', transfer_menu.id)]).ids
-                )
-        return frozenset(visible_ids)
-
 class StockTransferRequest(models.Model):
     _name = 'ff.stock.transfer.request'
     _description = 'Stock Transfer Request'
@@ -355,24 +334,24 @@ class StockTransferRequest(models.Model):
         user = self.env.user
         manager = self._is_manager()
         prefix = 'ff_stock_transfer_request.group_transfer_request_'
-        requester = manager or user.has_group(prefix + 'user')
-        officer = manager or user.has_group(prefix + 'officer')
-        receiver = manager or user.has_group(prefix + 'receiver')
+        operational = manager or user.has_group(prefix + 'user')
         for record in self:
             allowed = self.env.su or (record.company_id in self.env.companies and (manager or record.company_id == self.env.company))
             assigned = record._assigned_warehouse(user, record.company_id)
             source = record.sudo().source_warehouse_id
             destination = record.sudo().destination_warehouse_id
-            own = manager or (requester and record.user_id == user and assigned and assigned == destination)
-            can_create = requester and (not record.id or own)
+            main = record.company_id.sudo().ff_transfer_request_main_warehouse_id
+            branch_access = operational and bool(assigned) and assigned != main and assigned == destination
+            own = manager or (branch_access and record.user_id == user)
+            can_create = manager or (operational and bool(assigned) and assigned != main and (not record.id or own))
             record.can_edit = allowed and can_create and record.state == 'draft'
             record.can_submit = record.can_edit
-            source_access = allowed and officer and (manager or (assigned and assigned == source))
+            source_access = allowed and operational and (manager or (assigned and assigned == source and assigned == main))
             record.can_ship = source_access and record.state == 'submitted' and (manager or not record.prepared_by or record.prepared_by == user)
             record.can_release_preparation = source_access and record.state == 'submitted' and bool(record.prepared_by) and (manager or record.prepared_by == user)
             record.can_request_remaining = allowed and own and record.state == 'completed' and not record.remaining_request_id and any(line.remaining_to_ship > 0 for line in record.line_ids)
-            record.can_receive = (allowed and receiver and record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')
-                                  and (manager or (assigned and assigned == destination)) and (self.env.su or record.shipped_by != user))
+            record.can_receive = (allowed and (manager or branch_access) and record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')
+                                  and (self.env.su or record.shipped_by != user))
             record.can_settle = allowed and manager and record.state == 'receipt_discrepancy'
             record.can_cancel = allowed and manager and record.state in ('draft', 'submitted') and not record.sudo().picking_ids.filtered(lambda p: p.state == 'done')
             record.can_reorder = allowed and own and record.state == 'completed'
@@ -380,24 +359,34 @@ class StockTransferRequest(models.Model):
 
     @api.model
     def action_open_requests(self, queue=None):
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         action = self.env['ir.actions.act_window']._for_xml_id('ff_stock_transfer_request.action_transfer_request')
         context = {key: value for key, value in self.env.context.items() if not key.startswith('search_default_')}
-        prefix = 'ff_stock_transfer_request.group_transfer_request_'
-        queues = {'my_requests': 'user', 'awaiting_ship': 'officer', 'awaiting_receipt': 'receiver', 'discrepancies': 'manager'}
+        manager = self._is_manager()
+        assigned = self._assigned_warehouse(self.env.user, self.env.company)
+        main = self.env.company.sudo().ff_transfer_request_main_warehouse_id
+        is_source = bool(assigned and main and assigned == main)
+        queues = ('my_requests', 'awaiting_ship', 'awaiting_receipt', 'discrepancies', 'all')
+        if queue and queue not in queues:
+            raise UserError(_('Invalid request queue.'))
+        if queue == 'discrepancies' and not manager:
+            raise AccessError(_('You are not authorized to perform this request operation.'))
+        if not manager and queue in ('my_requests', 'awaiting_receipt') and is_source:
+            raise AccessError(_('You are not authorized to perform this request operation.'))
+        if not manager and queue == 'awaiting_ship' and not is_source:
+            raise AccessError(_('You are not authorized to perform this request operation.'))
         if queue and queue != 'all':
-            if queue not in queues:
-                raise UserError(_('Invalid request queue.'))
-            self._check_role(prefix + queues[queue])
             context['search_default_' + queue] = 1
-        elif queue != 'all':
-            if self._is_manager():
+        elif not queue:
+            if manager:
                 context['search_default_open'] = 1
-            else:
-                for role, filter_name in [('user', 'my_requests'), ('officer', 'awaiting_ship'), ('receiver', 'awaiting_receipt')]:
-                    if self.env.user.has_group(prefix + role):
-                        context['search_default_' + filter_name] = 1
-        if not self._is_manager():
-            context['ff_assigned_warehouse_id'] = self._assigned_warehouse(self.env.user, self.env.company).id
+            elif is_source:
+                context['search_default_awaiting_ship'] = 1
+        if not manager:
+            context['ff_assigned_warehouse_id'] = assigned.id
+            # These are UX settings only. The server ACL remains authoritative.
+            if not assigned or is_source:
+                context['create'] = False
         action['context'] = context
         return action
 
@@ -488,7 +477,7 @@ class StockTransferRequest(models.Model):
             if set(vals) - {'shipment_line_ids'}:
                 raise AccessError(_('Only shipment quantities can be edited during preparation.'))
             self.check_access('write')
-            self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+            self._check_role('ff_stock_transfer_request.group_transfer_request_user')
             for record in self.sorted('id'):
                 record._lock_request()
                 record._check_warehouse_access('source')
@@ -554,6 +543,7 @@ class StockTransferRequest(models.Model):
         self.check_access('unlink')
         for record in self.sorted('id'):
             record._lock_request()
+            record._check_draft_edit()
             if record.state != 'draft' or record.sudo().picking_ids or record.sudo().reorder_child_ids:
                 raise UserError(_('Only unused draft requests can be deleted.'))
         return super().unlink()
@@ -674,9 +664,14 @@ class StockTransferRequest(models.Model):
             return True
         if self.company_id != self.env.company:
             raise AccessError(_('Switch to the request company before performing this operation.'))
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         assigned = self._assigned_warehouse(self.env.user, self.company_id)
-        warehouse = self.destination_warehouse_id if role in ('requester', 'receiver', 'destination') else self.source_warehouse_id
-        if assigned and assigned == warehouse:
+        main = self.company_id.sudo().ff_transfer_request_main_warehouse_id
+        if role in ('requester', 'receiver', 'destination'):
+            permitted = assigned and assigned != main and assigned == self.destination_warehouse_id
+        else:
+            permitted = assigned and assigned == main and assigned == self.source_warehouse_id
+        if permitted:
             return True
         raise AccessError(_('You are not authorized to operate this warehouse.'))
 
@@ -775,13 +770,16 @@ class StockTransferRequest(models.Model):
 
     def _warehouse_role_users(self, warehouse, role):
         self.ensure_one()
-        group = self.env.ref('ff_stock_transfer_request.group_transfer_request_' + role)
+        group = self.env.ref('ff_stock_transfer_request.group_transfer_request_user')
+        main = self.company_id.sudo().ff_transfer_request_main_warehouse_id
+        if not warehouse or (role == 'officer' and warehouse != main) or (role == 'receiver' and warehouse == main):
+            return self.env['res.users']
         users = self.env['res.users'].sudo().with_company(self.company_id).search([
             ('active', '=', True), ('company_ids', 'in', [self.company_id.id]),
             ('all_group_ids', 'in', [group.id]),
             ('property_warehouse_id', '=', warehouse.id),
         ])
-        return users.filtered(lambda user: self._assigned_warehouse(user, self.company_id) == warehouse)
+        return users.filtered(lambda user: self._assigned_warehouse(user, self.company_id) == warehouse and not user.has_group('ff_stock_transfer_request.group_transfer_request_manager'))
 
     def _warehouse_officers(self):
         self.ensure_one()
@@ -827,7 +825,7 @@ class StockTransferRequest(models.Model):
     def action_decline(self, reason):
         """Close an unshipped request with an auditable reason."""
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._check_warehouse_access('source')
         self._lock_request()
         if self.state != 'submitted':
@@ -846,7 +844,7 @@ class StockTransferRequest(models.Model):
 
     def action_open_decline_wizard(self):
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._check_warehouse_access('source')
         if self.state != 'submitted':
             raise UserError(_('Only submitted requests can be declined.'))
@@ -946,7 +944,7 @@ class StockTransferRequest(models.Model):
 
     def _check_shipment_preparation(self):
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._lock_request()
         self._check_warehouse_access('source')
         if self.state != 'submitted':
@@ -989,7 +987,7 @@ class StockTransferRequest(models.Model):
 
     def action_prepare_ship(self):
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         if self.state != 'submitted':
             raise UserError(_('This request is not awaiting shipment.'))
         self._check_warehouse_access('source')
@@ -1013,7 +1011,7 @@ class StockTransferRequest(models.Model):
 
     def _ship_quantities(self, quantities, lot_quantities=None):
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_officer')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._check_warehouse_access('source')
         self._lock_request()
         if self.state != 'submitted':
@@ -1074,7 +1072,7 @@ class StockTransferRequest(models.Model):
 
     def action_confirm_receipt(self):
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._check_receipt_separation()
         if self.state not in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
             raise UserError(_('There is no outstanding shipment to receive.'))
@@ -1092,7 +1090,7 @@ class StockTransferRequest(models.Model):
 
     def _receive_quantities(self, quantities, discrepancy_reason=None, lot_quantities=None):
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._check_warehouse_access('receiver')
         self._lock_request()
         self._check_receipt_separation()
@@ -1423,6 +1421,7 @@ class StockTransferRequest(models.Model):
         self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         if not self._is_manager() and self.user_id != self.env.user:
             raise AccessError(_('Only the requesting user may edit this draft.'))
+        self._check_warehouse_access('requester')
         self.sudo().write({'reorder_enabled': False, 'next_reorder_date': False})
         self.sudo().message_post(body=_('Automatic reorder was stopped.'), subtype_xmlid='mail.mt_note')
         return True
@@ -1434,6 +1433,7 @@ class StockTransferRequest(models.Model):
 
     def action_view_pickings(self):
         self.ensure_one()
+        self._check_role('ff_stock_transfer_request.group_transfer_request_manager')
         self.check_access('read')
         return {
             'type': 'ir.actions.act_window', 'name': _('Stock Operations'),

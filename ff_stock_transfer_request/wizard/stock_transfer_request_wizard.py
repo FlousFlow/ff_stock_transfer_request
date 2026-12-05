@@ -136,7 +136,7 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
         values = super().default_get(fields_list)
         request = self.env['ff.stock.transfer.request'].browse(self.env.context.get('default_request_id')).exists()
         if request:
-            request._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
+            request._check_role('ff_stock_transfer_request.group_transfer_request_user')
             request._check_warehouse_access('receiver')
             values['request_id'] = request.id
             pending = request._pending_by_product()
@@ -164,7 +164,7 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
 
     def action_fill_receipt(self):
         self.ensure_one()
-        self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_receiver')
+        self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self.request_id._check_warehouse_access('receiver')
         if self.settlement_mode:
             raise ValidationError(_('Select a valid discrepancy resolution.'))
