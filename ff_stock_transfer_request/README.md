@@ -118,3 +118,11 @@ Submitting a draft checks other readable open requests for the same company, bra
 
 ### Authorized same-user shipment and receipt (20.0.1.0.45)
 Shipment and receipt no longer require different users. Server checks, receipt dialogs, list filters, staffing checks and workflow activity assignment no longer exclude the shipper. Warehouse-based role authorization, company boundaries, actual quantities, discrepancy manager approval and audit fields are unchanged. An authorized manager may ship and then receive the same request. A regular employee still requires permission for the relevant warehouse at each step. Existing managed activities reconcile through the normal activity synchronization process. This deliberately removes the mandatory segregation-of-duties control.
+
+### Source warehouse selection with visibility restrictions
+
+Request users can select an active source warehouse in the request company
+even when its stock warehouse record is hidden by warehouse visibility rules.
+The selector exposes warehouse identification only. Inventory balances,
+locations and operations retain their existing access restrictions. The
+source must differ from the assigned destination.

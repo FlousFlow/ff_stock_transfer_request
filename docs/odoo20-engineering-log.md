@@ -29,3 +29,11 @@
 - **Release:** Commit `da81505e84b4fad495aae7aa6d29d1aed1704b57` was pushed to `FlousFlow/ff_stock_transfer_request` branch `20.0`. Both `aghsan_test` and `aghsan` upgraded to `20.0.1.0.9`; the configured main warehouse was migrated/set to the uniquely named `المستودع الرئيسي` (warehouse 1). The system admin account was given the addon manager role so it can map staff.
 - **Backups and health:** Before each upgrade, a PostgreSQL custom dump and matching filestore archive were created and validated under `/var/backups/odoo/ff_stock_transfer_request_*_pre_20.0.1.0.9_*`. Both Odoo services are active after restart and both login endpoints returned HTTP 200.
 - **Boundaries:** Branch requester, receiver, and source-officer assignments were not guessed from POS session history because shared users occur across multiple branches. The administrator must map users explicitly on the POS configurations and source warehouse. Live tracked-lot/serial processing and an authenticated browser workflow were not exercised.
+
+## 2026-12-21 — 20.0.1.0.49
+
+Added a company-scoped warehouse identification projection for source selection.
+The request form, list and search use the projection while stock warehouse
+access remains unchanged. Existing request IDs and workflow checks are retained.
+Validated the upgrade and two focused tests on an isolated copy of the live
+database. No stock moves were posted by the tests.

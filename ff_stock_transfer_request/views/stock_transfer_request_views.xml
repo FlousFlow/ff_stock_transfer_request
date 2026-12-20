@@ -8,7 +8,7 @@
                 <field name="destination_warehouse_id" string="Destination Warehouse"/>
                 <field name="request_date"/>
                 <field name="user_id" optional="hide"/>
-                <field name="source_warehouse_id" optional="show"/>
+                <field name="source_choice_id" optional="show" options="{'no_open': True}"/>
                 <field name="has_discrepancy" optional="show"/>
                 <field name="state" widget="badge"/>
                 <field name="next_step" string="Next Step" optional="show"/>
@@ -68,7 +68,7 @@
                         <group>
                             <field name="company_id" readonly="id != False" groups="base.group_multi_company"/>
                             <field name="destination_warehouse_id" string="Destination Warehouse" required="1" readonly="not can_edit or warehouse_locked" force_save="1" options="{'no_create': True, 'no_open': True}"/>
-                            <field name="source_warehouse_id" readonly="not can_edit" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="source_choice_id" string="Source Warehouse" readonly="not can_edit" required="1" domain="[('company_id', '=', company_id), ('active', '=', True), ('id', '!=', destination_warehouse_id)]" options="{'no_create': True, 'no_open': True}"/>
                         </group>
                         <group>
                             <field name="user_id" readonly="1" invisible="state == 'draft'"/>
@@ -157,7 +157,7 @@
         <field name="model">ff.stock.transfer.request</field>
         <field name="arch" type="xml">
             <search string="Stock Transfer Requests">
-                <field name="name"/><field name="source_warehouse_id"/><field name="destination_warehouse_id"/><field name="user_id"/>
+                <field name="name"/><field name="source_choice_id" string="Source Warehouse"/><field name="destination_warehouse_id"/><field name="user_id"/>
                 <filter name="my_work" string="My Pending Work" domain="['|', '&amp;', ('state', '=', 'submitted'), ('source_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False)), '|', '&amp;', ('state', '=', 'draft'), ('user_id', '=', uid), '&amp;', ('state', 'in', ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')), ('destination_warehouse_id', '=?', context.get('ff_assigned_warehouse_id', False))]"/>
                 <separator/>
                 <filter name="my_requests" string="My Requests" domain="[('user_id', '=', uid)]"/>

@@ -308,6 +308,44 @@ class StockTransferRequest(models.Model):
     can_cancel = fields.Boolean(compute='_compute_ui_permissions')
     can_reorder = fields.Boolean(compute='_compute_ui_permissions')
     can_stop_reorder = fields.Boolean(compute='_compute_ui_permissions')
+    source_choice_id = fields.Many2one(
+        'ff.transfer.warehouse.choice', string='Source Warehouse',
+        compute='_compute_source_choice', inverse='_inverse_source_choice',
+        search='_search_source_choice',
+    )
+
+    @api.depends('source_warehouse_id')
+    def _compute_source_choice(self):
+        choices = self.env['ff.transfer.warehouse.choice']
+        for record in self:
+            record.source_choice_id = choices.browse(record.source_warehouse_id.id)
+
+    def _inverse_source_choice(self):
+        for record in self:
+            record.source_warehouse_id = self.env['stock.warehouse'].browse(record.source_choice_id.id)
+
+    @api.model
+    def _search_source_choice(self, operator, value):
+        if isinstance(value, str):
+            choices = self.env['ff.transfer.warehouse.choice'].search([('name', operator, value)])
+            return [('source_warehouse_id', 'in', choices.ids)]
+        return [('source_warehouse_id', operator, value)]
+
+    @api.model
+    def _translate_source_choice(self, vals):
+        vals = dict(vals)
+        if 'source_choice_id' in vals:
+            choice_id = vals.pop('source_choice_id')
+            if choice_id:
+                choice = self.env['ff.transfer.warehouse.choice'].browse(choice_id).exists()
+                if not choice:
+                    raise ValidationError(_('Select an active source warehouse.'))
+                choice.check_access('read')
+            if 'source_warehouse_id' in vals and vals['source_warehouse_id'] != choice_id:
+                raise AccessError(_('Conflicting source warehouse selections.'))
+            vals['source_warehouse_id'] = choice_id
+        return vals
+
     source_warehouse_id = fields.Many2one('stock.warehouse', string='Source Warehouse', required=True,
                                           default=lambda self: self._default_source_warehouse(),
                                           tracking=True, check_company=True,
@@ -498,13 +536,14 @@ class StockTransferRequest(models.Model):
         warehouses = self._allowed_branch_warehouses(self.company_id)
         if self.destination_warehouse_id not in warehouses:
             self.destination_warehouse_id = warehouses if len(warehouses) == 1 else False
-        if (not self.source_warehouse_id or not self.source_warehouse_id.active
-                or self.source_warehouse_id == self.destination_warehouse_id
-                or self.source_warehouse_id.company_id != self.company_id):
+        source = self.source_warehouse_id.sudo()
+        if (not source or not source.active or source == self.destination_warehouse_id.sudo()
+                or source.company_id != self.company_id.sudo()):
             self.source_warehouse_id = self._source_for_destination(self.company_id, self.destination_warehouse_id)
 
     @api.model_create_multi
     def create(self, vals_list):
+        vals_list = [self._translate_source_choice(vals) for vals in vals_list]
         sequence = self.env['ir.sequence']
         for vals in vals_list:
             if not self.env.su:
@@ -576,6 +615,7 @@ class StockTransferRequest(models.Model):
         return records
 
     def write(self, vals):
+        vals = self._translate_source_choice(vals)
         if not self.env.su and 'shipment_line_ids' in vals:
             if set(vals) - {'shipment_line_ids'}:
                 raise AccessError(_('Only shipment quantities can be edited during preparation.'))
@@ -750,7 +790,7 @@ class StockTransferRequest(models.Model):
 
     @api.constrains('source_warehouse_id', 'destination_warehouse_id', 'company_id')
     def _check_warehouses(self):
-        for record in self:
+        for record in self.sudo():
             if record.source_warehouse_id == record.destination_warehouse_id:
                 raise ValidationError(_('Source and destination warehouses must be different.'))
             if record.source_warehouse_id.company_id != record.company_id or record.destination_warehouse_id.company_id != record.company_id:
