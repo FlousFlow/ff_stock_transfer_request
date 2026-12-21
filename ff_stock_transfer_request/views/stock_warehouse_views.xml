@@ -14,4 +14,17 @@
             </xpath>
         </field>
     </record>
+    <record id="view_warehouse_forecast_settings" model="ir.ui.view">
+        <field name="name">stock.warehouse.forecast.settings</field>
+        <field name="model">stock.warehouse</field>
+        <field name="inherit_id" ref="stock.view_warehouse"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="ff_forecast_enabled" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+                <field name="ff_forecast_user_id" invisible="not ff_forecast_enabled"
+                       groups="ff_stock_transfer_request.group_transfer_request_manager"
+                       options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
 </odoo>

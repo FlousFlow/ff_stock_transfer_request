@@ -126,3 +126,31 @@ even when its stock warehouse record is hidden by warehouse visibility rules.
 The selector exposes warehouse identification only. Inventory balances,
 locations and operations retain their existing access restrictions. The
 source must differ from the assigned destination.
+
+### Forecast transfer drafts (20.0.1.0.51)
+
+Stock Balances now includes active storable products even when no quant exists
+in a warehouse. The forecast uses completed internal-to-customer movements
+less customer returns in the configured history window. It is a movement-based
+demand estimate; stockouts and missing historical movements can understate
+demand. It does not model seasonality or future promotions.
+
+Configure history, coverage and safety days in Inventory > Configuration >
+Settings > Stock Transfer Requests. Defaults are 30, 14 and 4 days.
+The target is average daily net sales multiplied by coverage plus safety days.
+Suggested transfer = max(0, target - available - in-transit - unshipped open
+requests), rounded up to Product Unit precision (whole units for serials).
+Draft requests count as open to avoid duplicate suggestions. The source
+warehouse may ship partially through the normal workflow.
+
+In Stock Balances, filter **Forecast Transfer Needed**, select rows from one
+warehouse and choose **Create Forecast Transfer Draft**. This creates an
+editable draft, without reserving or moving stock. The existing manual action
+remains available.
+
+For daily automatic drafts, enable **Automatic Forecast Drafts** on each
+destination warehouse and select a **Forecast Requester**. The requester
+must have the transfer user role and that warehouse as their assigned
+warehouse in the company. The scheduler creates drafts only and skips
+unconfigured warehouses and the main source. Automatic drafts are disabled
+by default. Check the scheduled action and Odoo logs for failures.

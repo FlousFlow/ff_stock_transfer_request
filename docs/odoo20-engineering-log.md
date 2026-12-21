@@ -44,3 +44,10 @@ Fixed the submitted-request staffing warning when the source warehouse is
 hidden. The internal staffing lookup uses only the warehouse ID and active
 flag. Added a submitted-form read regression test; three focused tests passed
 on an isolated database copy. Warehouse read restrictions remain in force.
+
+## 2026-12-21 — ff_stock_transfer_request 20.0.1.0.51
+
+- Added warehouse/product balance rows for active storable products without quants.
+- Added configurable historical demand, coverage and safety days, with open and in-transit supply deducted.
+- Added manual forecast drafts and opt-in daily warehouse scheduling under the assigned requester.
+- Validation and release status are recorded with the deployment evidence.

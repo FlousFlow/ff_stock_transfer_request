@@ -118,6 +118,12 @@ class PosConfig(models.Model):
 class StockWarehouse(models.Model):
     _inherit = 'stock.warehouse'
 
+    ff_forecast_lock_version = fields.Integer(copy=False, readonly=True, groups='base.group_system')
+    ff_forecast_enabled = fields.Boolean(string='Automatic Forecast Drafts')
+    ff_forecast_user_id = fields.Many2one('res.users', string='Forecast Requester',
+        domain="[('company_ids', 'in', company_id), ('active', '=', True)]",
+        help='Assigned branch requester used to create forecast drafts.')
+
     transfer_request_officer_ids = fields.Many2many(
         'res.users', 'ff_transfer_request_warehouse_officer_rel', 'warehouse_id', 'user_id',
         string='Transfer Request Officers',
@@ -127,12 +133,12 @@ class StockWarehouse(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if not self.env.su and any('transfer_request_officer_ids' in vals for vals in vals_list):
+        if not self.env.su and any({'transfer_request_officer_ids', 'ff_forecast_enabled', 'ff_forecast_user_id'}.intersection(vals) for vals in vals_list):
             _check_assignment_editor(self.env)
         return super().create(vals_list)
 
     def write(self, vals):
-        if 'transfer_request_officer_ids' in vals:
+        if {'transfer_request_officer_ids', 'ff_forecast_enabled', 'ff_forecast_user_id'}.intersection(vals):
             _check_assignment_editor(self.env)
         return super().write(vals)
 
@@ -1681,6 +1687,37 @@ class StockTransferRequest(models.Model):
         request.with_user(self.env.user).check_access('read')
         self.sudo().message_post(body=_('A reorder request %s was created.', request.name), subtype_xmlid='mail.mt_note')
         return request.with_user(self.env.user)._open_transfer_form()
+
+    @api.model
+    def _cron_create_forecast_drafts(self):
+        """Create drafts for explicitly enabled branches under their assigned user."""
+        warehouses = self.env['stock.warehouse'].sudo().search([
+            ('active', '=', True), ('ff_forecast_enabled', '=', True),
+        ])
+        for warehouse in warehouses:
+            try:
+                with self.env.cr.savepoint():
+                    company = warehouse.company_id
+                    user = warehouse.ff_forecast_user_id
+                    if (not user or not user.active or company not in user.company_ids
+                            or self._assigned_warehouse(user, company) != warehouse):
+                        _logger.warning('Forecast skipped for warehouse %s: invalid requester', warehouse.id)
+                        continue
+                    request_model = self.with_context(allowed_company_ids=[company.id]).with_user(user).with_company(company)
+                    request_model._check_role('ff_stock_transfer_request.group_transfer_request_user')
+                    main = company.sudo().ff_transfer_request_main_warehouse_id
+                    if not main or main == warehouse:
+                        continue
+                    report = self.env['ff.stock.balance.report'].with_context(allowed_company_ids=[company.id]).with_user(user).with_company(company)
+                    rows = report.search([
+                        ('warehouse_id', '=', warehouse.id), ('company_id', '=', company.id),
+                        ('suggested_qty', '>', 0),
+                    ])
+                    if rows:
+                        rows.action_create_forecast_request()
+            except (UserError, AccessError, ValidationError):
+                _logger.exception('Forecast draft creation failed for warehouse %s', warehouse.id)
+        return True
 
     @api.model
     def _cron_create_automatic_reorders(self):

@@ -23,6 +23,12 @@ class StockBalanceReport(models.Model):
     in_transit_qty = fields.Float('In Transit Quantity', readonly=True, digits='Product Unit', aggregator=False,
                                   help='Net quantity shipped to this warehouse through transfer requests, not yet received, returned or settled as loss.')
 
+    sales_qty = fields.Float('Net Sales in History', readonly=True, digits='Product Unit', aggregator=False)
+    daily_demand_qty = fields.Float('Average Daily Demand', readonly=True, digits='Product Unit', aggregator=False)
+    open_request_qty = fields.Float('Unshipped Open Requests', readonly=True, digits='Product Unit', aggregator=False)
+    forecast_need_qty = fields.Float('Forecast Target', readonly=True, digits='Product Unit', aggregator=False)
+    suggested_qty = fields.Float('Suggested Transfer', readonly=True, digits='Product Unit', aggregator=False)
+
     @api.model
     def _flush_balance_sources(self):
         # SQL views have no ORM dependency graph. Make pending native stock
@@ -30,13 +36,14 @@ class StockBalanceReport(models.Model):
         self.env['stock.quant'].flush_model(['quantity', 'reserved_quantity', 'location_id', 'product_id', 'company_id'])
         self.env['stock.location'].flush_model(['usage', 'warehouse_id'])
         self.env['stock.warehouse'].flush_model(['active', 'company_id'])
-        self.env['stock.move'].flush_model(['state', 'quantity', 'uom_id', 'product_id', 'picking_id', 'origin_returned_move_id', 'transfer_loss_request_id'])
+        self.env['stock.move'].flush_model(['state', 'quantity', 'uom_id', 'product_id', 'picking_id', 'origin_returned_move_id', 'transfer_loss_request_id', 'date', 'company_id', 'location_id', 'location_dest_id'])
         self.env['stock.picking'].flush_model(['transfer_request_id', 'transfer_request_stage'])
         self.env['ff.stock.transfer.request'].flush_model(['state', 'company_id', 'destination_warehouse_id'])
-        self.env['ff.stock.transfer.request.line'].flush_model(['request_id', 'product_id'])
-        self.env['product.product'].flush_model(['default_code', 'barcode', 'product_tmpl_id'])
-        self.env['product.template'].flush_model(['uom_id'])
+        self.env['ff.stock.transfer.request.line'].flush_model(['request_id', 'product_id', 'uom_id', 'requested_qty'])
+        self.env['product.product'].flush_model(['default_code', 'barcode', 'product_tmpl_id', 'active'])
+        self.env['product.template'].flush_model(['uom_id', 'active', 'is_storable', 'tracking', 'company_id'])
         self.env['uom.uom'].flush_model(['factor'])
+        self.env['res.company'].flush_model(['ff_forecast_history_days', 'ff_forecast_coverage_days', 'ff_forecast_safety_days'])
 
     @api.model
     @api.private
@@ -57,7 +64,13 @@ class StockBalanceReport(models.Model):
         self.invalidate_recordset(flush=False)
         return super().export_data(fields_to_export)
 
+    def action_create_forecast_request(self):
+        return self._create_transfer_request(forecast=True)
+
     def action_create_transfer_request(self):
+        return self._create_transfer_request(forecast=False)
+
+    def _create_transfer_request(self, forecast=False):
         """Create a regular editable draft from the selected, accessible rows."""
         Request = self.env['ff.stock.transfer.request']
         Request._check_role('ff_stock_transfer_request.group_transfer_request_user')
@@ -84,6 +97,15 @@ class StockBalanceReport(models.Model):
         if warehouse not in Request._allowed_branch_warehouses(company):
             raise AccessError(self.env._('You can only request stock for your assigned warehouse.'))
 
+        if forecast:
+            if main.id == warehouse.id:
+                raise UserError(self.env._('The source and destination warehouses must differ.'))
+            # Serialize forecast drafts for this destination. Updating the lock
+            # row also makes concurrent repeatable-read transactions retry.
+            self.env.cr.execute(
+                'UPDATE stock_warehouse SET ff_forecast_lock_version = COALESCE(ff_forecast_lock_version, 0) + 1 WHERE id = %s',
+                [warehouse.id])
+            rows.invalidate_recordset(flush=False)
         lines = []
         seen = set()
         for row in rows:
@@ -101,9 +123,16 @@ class StockBalanceReport(models.Model):
             # suggest one stock unit. Incoming quantities are shown separately
             # in the report; users may adjust this suggestion before submission.
             qty = uom.round(-row.available_qty, rounding_method='UP') if uom.compare(row.available_qty, 0) < 0 else 1.0
+            if forecast:
+                qty = row.suggested_qty
+                if uom.compare(qty, 0) <= 0:
+                    continue
             if product.tracking == 'serial':
                 qty = ceil(qty)
             lines.append(Command.create({'product_id': product.id, 'uom_id': uom.id, 'requested_qty': qty}))
+
+        if not lines:
+            raise UserError(self.env._('No selected products currently need a forecast transfer.'))
 
         # Never elevate permissions or inherit arbitrary default_* values
         # from an RPC caller. Standard create validates the warehouse, role,
@@ -188,24 +217,76 @@ class StockBalanceReport(models.Model):
                       AND r.state IN ('awaiting_receipt', 'partially_received', 'receipt_discrepancy', 'partially_shipped')
                       AND m.shipped - m.received - m.returned - m.lost > 0.000001
                     GROUP BY r.company_id, r.destination_warehouse_id, m.product_id
+                ), demand AS (
+                    SELECT w.company_id, w.id AS warehouse_id, m.product_id,
+                           GREATEST(0, SUM(m.quantity * mu.factor / NULLIF(pu.factor, 0)
+                               * CASE WHEN src.usage = 'internal' THEN 1 ELSE -1 END)) AS sales_qty
+                    FROM stock_move m
+                    JOIN stock_location src ON src.id = m.location_id
+                    JOIN stock_location dst ON dst.id = m.location_dest_id
+                    JOIN stock_warehouse w ON w.id = CASE WHEN src.usage = 'internal'
+                        THEN src.warehouse_id ELSE dst.warehouse_id END AND w.company_id = m.company_id
+                    JOIN res_company co ON co.id = w.company_id
+                    JOIN product_product pp ON pp.id = m.product_id
+                    JOIN product_template pt ON pt.id = pp.product_tmpl_id
+                    JOIN uom_uom mu ON mu.id = m.uom_id
+                    JOIN uom_uom pu ON pu.id = pt.uom_id
+                    WHERE m.state = 'done' AND w.active
+                      AND ((src.usage = 'internal' AND dst.usage = 'customer')
+                        OR (src.usage = 'customer' AND dst.usage = 'internal'))
+                      AND m.date >= (now() AT TIME ZONE 'UTC') - COALESCE(NULLIF(co.ff_forecast_history_days, 0), 30) * interval '1 day'
+                      AND m.date <= (now() AT TIME ZONE 'UTC')
+                    GROUP BY w.company_id, w.id, m.product_id
+                ), pending AS (
+                    SELECT r.company_id, r.destination_warehouse_id AS warehouse_id, l.product_id,
+                           SUM(GREATEST(0, l.requested_qty * lu.factor / NULLIF(pu.factor, 0)
+                               - COALESCE(m.shipped, 0))) AS open_qty
+                    FROM ff_stock_transfer_request_line l
+                    JOIN ff_stock_transfer_request r ON r.id = l.request_id
+                    JOIN product_product pp ON pp.id = l.product_id
+                    JOIN product_template pt ON pt.id = pp.product_tmpl_id
+                    JOIN uom_uom lu ON lu.id = l.uom_id
+                    JOIN uom_uom pu ON pu.id = pt.uom_id
+                    LEFT JOIN movement m ON m.request_id = r.id AND m.product_id = l.product_id
+                    WHERE r.state IN ('draft', 'submitted', 'partially_shipped', 'awaiting_receipt',
+                                      'partially_received', 'receipt_discrepancy')
+                    GROUP BY r.company_id, r.destination_warehouse_id, l.product_id
                 ), balances AS (
-                    SELECT COALESCE(q.row_id, t.row_id) AS id,
-                           COALESCE(q.company_id, t.company_id) AS company_id,
-                           COALESCE(q.warehouse_id, t.warehouse_id) AS warehouse_id,
-                           COALESCE(q.product_id, t.product_id) AS product_id,
+                    SELECT w.id AS warehouse_id, w.company_id, pp.id AS product_id,
+                           pp.default_code, pp.barcode, pt.uom_id, CASE WHEN pt.tracking = 'serial' THEN 1::numeric
+                               ELSE power(10::numeric, -COALESCE((SELECT digits FROM decimal_precision
+                                   WHERE name = 'Product Unit' LIMIT 1), 2)) END AS rounding,
                            COALESCE(q.on_hand_qty, 0) AS on_hand_qty,
                            COALESCE(q.reserved_qty, 0) AS reserved_qty,
-                           COALESCE(t.in_transit_qty, 0) AS in_transit_qty
-                    FROM warehouse_quants q FULL OUTER JOIN transit t
-                      ON q.company_id = t.company_id AND q.warehouse_id = t.warehouse_id AND q.product_id = t.product_id
+                           COALESCE(t.in_transit_qty, 0) AS in_transit_qty,
+                           COALESCE(d.sales_qty, 0) AS sales_qty,
+                           COALESCE(d.sales_qty, 0) / COALESCE(NULLIF(co.ff_forecast_history_days, 0), 30) AS daily_demand,
+                           COALESCE(p.open_qty, 0) AS open_qty,
+                           COALESCE(NULLIF(co.ff_forecast_coverage_days, 0), 14)
+                               + COALESCE(co.ff_forecast_safety_days, 4) AS target_days
+                    FROM stock_warehouse w
+                    JOIN res_company co ON co.id = w.company_id
+                    CROSS JOIN product_product pp
+                    JOIN product_template pt ON pt.id = pp.product_tmpl_id
+                    JOIN uom_uom pu ON pu.id = pt.uom_id
+                    LEFT JOIN warehouse_quants q ON q.company_id = w.company_id AND q.warehouse_id = w.id AND q.product_id = pp.id
+                    LEFT JOIN transit t ON t.company_id = w.company_id AND t.warehouse_id = w.id AND t.product_id = pp.id
+                    LEFT JOIN demand d ON d.company_id = w.company_id AND d.warehouse_id = w.id AND d.product_id = pp.id
+                    LEFT JOIN pending p ON p.company_id = w.company_id AND p.warehouse_id = w.id AND p.product_id = pp.id
+                    WHERE w.active AND pp.active AND pt.active AND pt.is_storable
+                      AND (pt.company_id IS NULL OR pt.company_id = w.company_id)
                 )
-                SELECT b.id, b.company_id, b.warehouse_id, b.product_id,
-                       pp.default_code, pp.barcode, pt.uom_id,
-                       b.on_hand_qty, b.reserved_qty,
-                       b.on_hand_qty - b.reserved_qty AS available_qty, b.in_transit_qty
+                SELECT b.warehouse_id::bigint * 2147483648 + b.product_id AS id,
+                       b.company_id, b.warehouse_id, b.product_id, b.default_code, b.barcode, b.uom_id,
+                       b.on_hand_qty, b.reserved_qty, b.on_hand_qty - b.reserved_qty AS available_qty,
+                       b.in_transit_qty, b.sales_qty, b.daily_demand AS daily_demand_qty,
+                       b.open_qty AS open_request_qty, b.daily_demand * b.target_days AS forecast_need_qty,
+                       CASE WHEN b.rounding > 0 THEN
+                           CEIL(GREATEST(0, b.daily_demand * b.target_days
+                               - (b.on_hand_qty - b.reserved_qty) - b.in_transit_qty - b.open_qty
+                           )::numeric / b.rounding::numeric - 0.000000001) * b.rounding
+                       ELSE 0 END AS suggested_qty
                 FROM balances b
-                JOIN product_product pp ON pp.id = b.product_id
-                JOIN product_template pt ON pt.id = pp.product_tmpl_id
             )
         """)
 

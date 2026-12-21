@@ -761,7 +761,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         source_row = Report.with_user(officer).search(domain)
         self.assertEqual(source_row.warehouse_id, source)
         self.assertEqual(source_row.on_hand_qty, 100)
-        self.assertEqual(set(Report.with_user(manager).search(domain).warehouse_id.ids), {source.id, branch.id})
+        self.assertEqual(set(Report.with_user(manager).search(domain).warehouse_id.ids),
+                         set(self.env['stock.warehouse'].search([
+                             ('company_id', '=', company.id), ('active', '=', True)]).ids))
         self.assertFalse(Report.with_user(unassigned).search(domain))
         self.assertFalse(Report.with_user(employee).search(domain + [('warehouse_id', '=', source.id)]))
         with self.assertRaises(AccessError):
@@ -872,7 +874,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
             Report.with_user(employee).action_create_transfer_request()
         archived_row = Report.with_user(employee).search([('product_id', '=', archived.id)])
         archived.active = False
-        with self.assertRaisesRegex(UserError, 'Archived products'):
+        with self.assertRaises(AccessError):
             archived_row.action_create_transfer_request()
         self.assertEqual(Request.search_count([]), before + 2)
         manager_result = rows.with_user(manager).action_create_transfer_request()

@@ -3530,3 +3530,83 @@ msgstr "تم الإقرار بوجود طلبات مخزنية مفتوحة مت
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Select an active source warehouse."
 msgstr "حدد مخزن مصدر نشطًا."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_forecast_history_days
+msgid "Sales History Days"
+msgstr "أيام سجل المبيعات"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_forecast_coverage_days
+msgid "Coverage Days"
+msgstr "أيام التغطية"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_forecast_safety_days
+msgid "Safety Stock Days"
+msgstr "أيام مخزون الأمان"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Forecast History Days"
+msgstr "أيام سجل المبيعات للتوقع"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Forecast Coverage Days"
+msgstr "أيام تغطية التوقع"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Forecast Safety Stock Days"
+msgstr "أيام مخزون الأمان للتوقع"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_warehouse__ff_forecast_enabled
+msgid "Automatic Forecast Drafts"
+msgstr "إنشاء مسودات التحويل تلقائياً"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_stock_warehouse__ff_forecast_user_id
+msgid "Forecast Requester"
+msgstr "مقدم طلبات التوقع"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__sales_qty
+msgid "Net Sales in History"
+msgstr "صافي المبيعات السابقة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__daily_demand_qty
+msgid "Average Daily Demand"
+msgstr "متوسط الطلب اليومي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__open_request_qty
+msgid "Unshipped Open Requests"
+msgstr "الطلبات المفتوحة غير المشحونة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__forecast_need_qty
+msgid "Forecast Target"
+msgstr "الاحتياج المتوقع"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__suggested_qty
+msgid "Suggested Transfer"
+msgstr "كمية التحويل المقترحة"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_stock_balance_report_search
+msgid "Forecast Transfer Needed"
+msgstr "يحتاج تحويل متوقع"
+
+#. module: ff_stock_transfer_request
+#: model:ir.actions.server,name:ff_stock_transfer_request.action_create_forecast_request
+msgid "Create Forecast Transfer Draft"
+msgstr "إنشاء مسودة تحويل بالكمية المتوقعة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.cron,name:ff_stock_transfer_request.ir_cron_forecast_transfer_drafts
+msgid "Create Forecast Transfer Drafts"
+msgstr "إنشاء مسودات التحويل المتوقعة"

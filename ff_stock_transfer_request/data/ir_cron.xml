@@ -16,4 +16,13 @@
         <field name="interval_number">1</field><field name="interval_type">hours</field>
         <field name="active">True</field>
     </record>
+    <record id="ir_cron_forecast_transfer_drafts" model="ir.cron">
+        <field name="name">Create Forecast Transfer Drafts</field>
+        <field name="model_id" ref="model_ff_stock_transfer_request"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_create_forecast_drafts()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
 </odoo>
