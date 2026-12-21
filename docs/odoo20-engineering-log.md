@@ -37,3 +37,10 @@ The request form, list and search use the projection while stock warehouse
 access remains unchanged. Existing request IDs and workflow checks are retained.
 Validated the upgrade and two focused tests on an isolated copy of the live
 database. No stock moves were posted by the tests.
+
+## 2026-12-21 — 20.0.1.0.50
+
+Fixed the submitted-request staffing warning when the source warehouse is
+hidden. The internal staffing lookup uses only the warehouse ID and active
+flag. Added a submitted-form read regression test; three focused tests passed
+on an isolated database copy. Warehouse read restrictions remain in force.

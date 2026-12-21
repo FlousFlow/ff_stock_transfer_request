@@ -997,6 +997,9 @@ class StockTransferRequest(models.Model):
 
     def _warehouse_role_users(self, warehouse, role):
         self.ensure_one()
+        # Staffing checks need the warehouse identifier and active flag even
+        # when the source is hidden from the requester. No stock data is read.
+        warehouse = warehouse.sudo()
         group = self.env.ref('ff_stock_transfer_request.group_transfer_request_user')
         if not warehouse or not warehouse.active:
             return self.env['res.users']

@@ -56,3 +56,21 @@ class TestTransferWarehouseSelector(TransactionCase):
                 'source_choice_id': self.destination.id,
                 'destination_warehouse_id': self.destination.id,
             })
+
+    def test_submitted_request_form_fields_with_hidden_source(self):
+        request = self.request.create({
+            'source_choice_id': self.source.id,
+            'destination_warehouse_id': self.destination.id,
+        })
+        request.sudo().write({'state': 'submitted'})
+        request.invalidate_recordset(['staffing_warning'])
+        data = request.web_read({
+            'source_choice_id': {'fields': {'display_name': {}}},
+            'staffing_warning': {},
+            'can_ship': {},
+            'can_edit': {},
+        })
+        self.assertEqual(data[0]['source_choice_id']['id'], self.source.id)
+        self.assertIsInstance(data[0]['staffing_warning'], bool)
+        with self.assertRaises(AccessError):
+            self.source.with_user(self.user).read(['name'])
