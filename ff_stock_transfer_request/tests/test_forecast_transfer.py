@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from odoo import Command, fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -67,3 +67,65 @@ class TestForecastTransfer(TransactionCase):
         self.env['ff.stock.transfer.request']._cron_create_forecast_drafts()
         self.assertEqual(self.env['ff.stock.transfer.request'].search_count([
             ('destination_warehouse_id', '=', branch.id), ('line_ids.product_id', '=', product.id)]), 1)
+
+    def test_category_targets_blend_with_selling_days(self):
+        company = self.env.company
+        company.write({'ff_forecast_history_days': 30, 'ff_forecast_coverage_days': 14,
+                       'ff_forecast_safety_days': 4, 'ff_forecast_transition_sales_days': 2})
+        branch = self.env['stock.warehouse'].create({'name': 'Target Branch', 'code': 'FTB', 'company_id': company.id})
+        parent = self.env['product.category'].create({'name': 'Target Parent'})
+        child = self.env['product.category'].create({'name': 'Target Child', 'parent_id': parent.id})
+        product = self.env['product.product'].create({'name': 'Target Product', 'is_storable': True, 'categ_id': child.id})
+        Target = self.env['ff.transfer.forecast.target']
+        Target.create([
+            {'company_id': company.id, 'category_id': parent.id, 'target_qty': 100},
+            {'company_id': company.id, 'category_id': child.id, 'target_qty': 80},
+            {'company_id': company.id, 'category_id': child.id, 'warehouse_id': branch.id, 'target_qty': 60},
+        ])
+        self.env['stock.quant']._update_available_quantity(product, branch.lot_stock_id, 10)
+        Report = self.env['ff.stock.balance.report']
+        domain = [('warehouse_id', '=', branch.id), ('product_id', '=', product.id)]
+
+        def balance():
+            return Report.search(domain)
+
+        self.assertEqual(balance().opening_target_qty, 60)
+        self.assertEqual(balance().forecast_weight, 0)
+        self.assertEqual(balance().suggested_qty, 50)
+        customer = self.env.ref('stock.stock_location_customers')
+        for day in (1, 2):
+            self.env['stock.quant']._update_available_quantity(product, branch.lot_stock_id, 30)
+            move = self.env['stock.move'].create({
+                'product_id': product.id, 'product_uom_qty': 30, 'uom_id': product.uom_id.id,
+                'location_id': branch.lot_stock_id.id, 'location_dest_id': customer.id,
+                'company_id': company.id,
+            })
+            move._action_confirm()
+            move._action_assign()
+            move.quantity = 30
+            move.picked = True
+            move._action_done()
+            move.date = fields.Datetime.now() - timedelta(days=day)
+            row = balance()
+            self.assertEqual(row.forecast_weight, day * 50)
+            self.assertAlmostEqual(row.forecast_need_qty, 39 if day == 1 else 36)
+            self.assertAlmostEqual(row.suggested_qty, 29 if day == 1 else 26)
+
+    def test_target_configuration_requires_manager(self):
+        company = self.env.company
+        def make_user(login, group):
+            return self.env['res.users'].create({
+                'name': login, 'login': login, 'company_id': company.id,
+                'company_ids': [Command.set([company.id])],
+                'group_ids': [Command.set([self.env.ref('base.group_user').id, self.env.ref(group).id])],
+            })
+        manager = make_user('forecast-target-manager', 'ff_stock_transfer_request.group_transfer_request_manager')
+        user = make_user('forecast-target-user', 'ff_stock_transfer_request.group_transfer_request_user')
+        category = self.env['product.category'].create({'name': 'Permission Target Category'})
+        Target = self.env['ff.transfer.forecast.target']
+        target = Target.with_user(manager).create({'company_id': company.id, 'category_id': category.id, 'target_qty': 12})
+        self.assertEqual(target.with_user(manager).target_qty, 12)
+        self.assertTrue(Target.with_user(manager).get_view(
+            view_id=self.env.ref('ff_stock_transfer_request.view_forecast_target_list').id, view_type='list')['arch'])
+        with self.assertRaises(AccessError):
+            Target.with_user(user).create({'company_id': company.id, 'category_id': category.id, 'target_qty': 5})

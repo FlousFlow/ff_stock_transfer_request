@@ -6,6 +6,7 @@ from . import transfer_performance_report
 
 from . import transfer_operation_guard
 
+from . import forecast_target
 from . import stock_balance_report
 
 from . import warehouse_choice

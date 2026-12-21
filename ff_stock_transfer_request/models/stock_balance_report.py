@@ -23,6 +23,8 @@ class StockBalanceReport(models.Model):
     in_transit_qty = fields.Float('In Transit Quantity', readonly=True, digits='Product Unit', aggregator=False,
                                   help='Net quantity shipped to this warehouse through transfer requests, not yet received, returned or settled as loss.')
 
+    opening_target_qty = fields.Float('Opening Target', readonly=True, digits='Product Unit', aggregator=False)
+    forecast_weight = fields.Float('Sales Forecast Weight (%)', readonly=True, digits=(16, 2), aggregator=False)
     sales_qty = fields.Float('Net Sales in History', readonly=True, digits='Product Unit', aggregator=False)
     daily_demand_qty = fields.Float('Average Daily Demand', readonly=True, digits='Product Unit', aggregator=False)
     open_request_qty = fields.Float('Unshipped Open Requests', readonly=True, digits='Product Unit', aggregator=False)
@@ -43,7 +45,10 @@ class StockBalanceReport(models.Model):
         self.env['product.product'].flush_model(['default_code', 'barcode', 'product_tmpl_id', 'active'])
         self.env['product.template'].flush_model(['uom_id', 'active', 'is_storable', 'tracking', 'company_id'])
         self.env['uom.uom'].flush_model(['factor'])
-        self.env['res.company'].flush_model(['ff_forecast_history_days', 'ff_forecast_coverage_days', 'ff_forecast_safety_days'])
+        self.env['res.company'].flush_model(['ff_forecast_history_days', 'ff_forecast_coverage_days', 'ff_forecast_safety_days', 'ff_forecast_transition_sales_days'])
+        self.env['ff.transfer.forecast.target'].flush_model(['active', 'company_id', 'category_id', 'warehouse_id', 'target_qty'])
+        self.env['product.template'].flush_model(['categ_id'])
+        self.env['product.category'].flush_model(['parent_path'])
 
     @api.model
     @api.private
@@ -219,6 +224,7 @@ class StockBalanceReport(models.Model):
                     GROUP BY r.company_id, r.destination_warehouse_id, m.product_id
                 ), demand AS (
                     SELECT w.company_id, w.id AS warehouse_id, m.product_id,
+                           COUNT(DISTINCT (m.date::date)) FILTER (WHERE src.usage = 'internal' AND m.quantity > 0) AS sales_days,
                            GREATEST(0, SUM(m.quantity * mu.factor / NULLIF(pu.factor, 0)
                                * CASE WHEN src.usage = 'internal' THEN 1 ELSE -1 END)) AS sales_qty
                     FROM stock_move m
@@ -251,6 +257,16 @@ class StockBalanceReport(models.Model):
                     WHERE r.state IN ('draft', 'submitted', 'partially_shipped', 'awaiting_receipt',
                                       'partially_received', 'receipt_discrepancy')
                     GROUP BY r.company_id, r.destination_warehouse_id, l.product_id
+                ), target_rules AS (
+                    SELECT DISTINCT ON (w.id, pc.id) w.id AS warehouse_id, pc.id AS category_id,
+                           r.target_qty
+                    FROM ff_transfer_forecast_target r
+                    JOIN stock_warehouse w ON w.company_id = r.company_id AND w.active
+                        AND (r.warehouse_id IS NULL OR r.warehouse_id = w.id)
+                    JOIN product_category rc ON rc.id = r.category_id
+                    JOIN product_category pc ON pc.parent_path LIKE rc.parent_path || '%'
+                    WHERE r.active
+                    ORDER BY w.id, pc.id, length(rc.parent_path) DESC, r.warehouse_id NULLS LAST
                 ), balances AS (
                     SELECT w.id AS warehouse_id, w.company_id, pp.id AS product_id,
                            pp.default_code, pp.barcode, pt.uom_id, CASE WHEN pt.tracking = 'serial' THEN 1::numeric
@@ -262,6 +278,11 @@ class StockBalanceReport(models.Model):
                            COALESCE(d.sales_qty, 0) AS sales_qty,
                            COALESCE(d.sales_qty, 0) / COALESCE(NULLIF(co.ff_forecast_history_days, 0), 30) AS daily_demand,
                            COALESCE(p.open_qty, 0) AS open_qty,
+                           tr.target_qty AS opening_target,
+                           CASE WHEN tr.target_qty IS NULL THEN 1::numeric
+                                WHEN COALESCE(d.sales_qty, 0) <= 0 THEN 0::numeric
+                                ELSE LEAST(1::numeric, COALESCE(d.sales_days, 0)::numeric
+                                    / COALESCE(NULLIF(co.ff_forecast_transition_sales_days, 0), 14)) END AS forecast_weight,
                            COALESCE(NULLIF(co.ff_forecast_coverage_days, 0), 14)
                                + COALESCE(co.ff_forecast_safety_days, 4) AS target_days
                     FROM stock_warehouse w
@@ -271,22 +292,28 @@ class StockBalanceReport(models.Model):
                     JOIN uom_uom pu ON pu.id = pt.uom_id
                     LEFT JOIN warehouse_quants q ON q.company_id = w.company_id AND q.warehouse_id = w.id AND q.product_id = pp.id
                     LEFT JOIN transit t ON t.company_id = w.company_id AND t.warehouse_id = w.id AND t.product_id = pp.id
+                    LEFT JOIN target_rules tr ON tr.warehouse_id = w.id AND tr.category_id = pt.categ_id
                     LEFT JOIN demand d ON d.company_id = w.company_id AND d.warehouse_id = w.id AND d.product_id = pp.id
                     LEFT JOIN pending p ON p.company_id = w.company_id AND p.warehouse_id = w.id AND p.product_id = pp.id
                     WHERE w.active AND pp.active AND pt.active AND pt.is_storable
                       AND (pt.company_id IS NULL OR pt.company_id = w.company_id)
+                ), forecast AS (
+                    SELECT b.*, COALESCE(b.opening_target, 0) * (1 - b.forecast_weight)
+                           + b.daily_demand * b.target_days * b.forecast_weight AS forecast_target
+                    FROM balances b
                 )
                 SELECT b.warehouse_id::bigint * 2147483648 + b.product_id AS id,
                        b.company_id, b.warehouse_id, b.product_id, b.default_code, b.barcode, b.uom_id,
                        b.on_hand_qty, b.reserved_qty, b.on_hand_qty - b.reserved_qty AS available_qty,
                        b.in_transit_qty, b.sales_qty, b.daily_demand AS daily_demand_qty,
-                       b.open_qty AS open_request_qty, b.daily_demand * b.target_days AS forecast_need_qty,
+                       b.open_qty AS open_request_qty, b.forecast_target AS forecast_need_qty,
+                       b.opening_target AS opening_target_qty, b.forecast_weight * 100 AS forecast_weight,
                        CASE WHEN b.rounding > 0 THEN
-                           CEIL(GREATEST(0, b.daily_demand * b.target_days
+                           CEIL(GREATEST(0, b.forecast_target
                                - (b.on_hand_qty - b.reserved_qty) - b.in_transit_qty - b.open_qty
                            )::numeric / b.rounding::numeric - 0.000000001) * b.rounding
                        ELSE 0 END AS suggested_qty
-                FROM balances b
+                FROM forecast b
             )
         """)
 

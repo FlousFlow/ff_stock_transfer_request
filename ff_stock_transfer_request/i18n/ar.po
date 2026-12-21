@@ -3610,3 +3610,31 @@ msgstr "إنشاء مسودة تحويل بالكمية المتوقعة"
 #: model:ir.cron,name:ff_stock_transfer_request.ir_cron_forecast_transfer_drafts
 msgid "Create Forecast Transfer Drafts"
 msgstr "إنشاء مسودات التحويل المتوقعة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model,name:ff_stock_transfer_request.model_ff_transfer_forecast_target
+msgid "Transfer Forecast Category Target"
+msgstr "مستهدف التحويل حسب الفئة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_forecast_targets
+#: model:ir.actions.act_window,name:ff_stock_transfer_request.action_forecast_targets
+msgid "Forecast Category Targets"
+msgstr "مستهدفات التحويل حسب الفئة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_transfer_forecast_target__target_qty
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__opening_target_qty
+msgid "Opening Target"
+msgstr "المستهدف الافتتاحي"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_balance_report__forecast_weight
+msgid "Sales Forecast Weight (%)"
+msgstr "وزن توقع المبيعات (%)"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_company__ff_forecast_transition_sales_days
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
+msgid "Sales Days for Full Forecast"
+msgstr "أيام البيع اللازمة للاعتماد الكامل على التوقع"

@@ -154,3 +154,21 @@ must have the transfer user role and that warehouse as their assigned
 warehouse in the company. The scheduler creates drafts only and skips
 unconfigured warehouses and the main source. Automatic drafts are disabled
 by default. Check the scheduled action and Odoo logs for failures.
+
+### Bulk opening targets (20.0.1.0.52)
+
+Managers can open Stock Transfer Requests > Forecast Category Targets and
+enter or import category targets using Odoo's standard list import. Leave
+warehouse empty for a company-wide target. A more specific category takes
+precedence, followed by a warehouse-specific target for the same category.
+Targets apply to child categories and use each product's own stock unit.
+A mixed-unit category therefore applies the same number in each stock unit.
+Use separate categories or warehouse overrides when quantities differ.
+
+With no net sales, the opening target is used. As distinct selling days
+accumulate inside the history window, the target blends linearly toward
+the historical forecast. The default is 14 selling days for full weight,
+configurable in Inventory settings. Products without a matching target
+continue to use the historical forecast. Available stock, incoming transfers
+and open requests are deducted after blending. Import only target rules;
+no per-product setup is required.

@@ -54,3 +54,9 @@ on an isolated database copy. Warehouse read restrictions remain in force.
 - **Verification:** Isolated copy of aghsan_test passed the forecast, duplicate prevention, scheduled draft creation and warehouse-scoped balance tests. Clean Odoo 20 installation and post-tests completed without reported failures; the warehouse visibility integration tests were skipped on the clean installation because that integration was absent. A full run on the populated copy initially exposed fixture assumptions about additional warehouses and manager activities.
 - **Release:** Code commit 7e7da8d on 20.0. Upgraded aghsan_test only to 20.0.1.0.51. Test service and login returned healthy; live service was left unchanged. Backup: /var/backups/odoo/ff_forecast_aghsan_test_20261221_032102.
 - **Activation:** Scheduled action is active, with all warehouse forecast switches off by default. Configure a requester and enable each desired branch before automatic draft creation.
+
+## 2026-12-21 — ff_stock_transfer_request 20.0.1.0.52
+
+- Added company-scoped category opening targets, optional warehouse overrides and standard list import.
+- Forecast weighting increases with distinct selling days in the configured history window. No net sales retain the opening target.
+- Validated category precedence, blending, duplicate draft prevention and manager-only configuration on an isolated copy of aghsan_test.

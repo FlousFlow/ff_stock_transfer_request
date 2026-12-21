@@ -5,17 +5,19 @@ from odoo.exceptions import AccessError, ValidationError
 class ResCompany(models.Model):
     _inherit = 'res.company'
 
+    ff_forecast_transition_sales_days = fields.Integer(default=14, string='Sales Days for Full Forecast')
     ff_forecast_history_days = fields.Integer(default=30, string='Sales History Days')
     ff_forecast_coverage_days = fields.Integer(default=14, string='Coverage Days')
     ff_forecast_safety_days = fields.Integer(default=4, string='Safety Stock Days')
 
-    @api.constrains('ff_forecast_history_days', 'ff_forecast_coverage_days', 'ff_forecast_safety_days')
+    @api.constrains('ff_forecast_history_days', 'ff_forecast_coverage_days', 'ff_forecast_safety_days', 'ff_forecast_transition_sales_days')
     def _check_forecast_days(self):
         for company in self:
             if not (1 <= company.ff_forecast_history_days <= 365
                     and 1 <= company.ff_forecast_coverage_days <= 365
-                    and 0 <= company.ff_forecast_safety_days <= 365):
-                raise ValidationError(_('Forecast history and coverage must be 1–365 days; safety must be 0–365 days.'))
+                    and 0 <= company.ff_forecast_safety_days <= 365
+                    and 1 <= company.ff_forecast_transition_sales_days <= company.ff_forecast_history_days):
+                raise ValidationError(_('History and coverage must be 1–365 days, safety 0–365 days, and full forecast sales days between 1 and history days.'))
 
     ff_transfer_request_main_warehouse_id = fields.Many2one(
         'stock.warehouse', string='Main Source Warehouse', check_company=True,
@@ -99,6 +101,7 @@ class ResCompany(models.Model):
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
 
+    ff_forecast_transition_sales_days = fields.Integer(related='company_id.ff_forecast_transition_sales_days', readonly=False)
     ff_forecast_history_days = fields.Integer(related='company_id.ff_forecast_history_days', readonly=False)
     ff_forecast_coverage_days = fields.Integer(related='company_id.ff_forecast_coverage_days', readonly=False)
     ff_forecast_safety_days = fields.Integer(related='company_id.ff_forecast_safety_days', readonly=False)
