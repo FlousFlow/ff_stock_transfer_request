@@ -3202,7 +3202,6 @@ msgid "Warehouse Locked"
 msgstr "المخزن مقفل"
 
 #. module: ff_stock_transfer_request
-#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_queue_all
 msgid "Warehouse Requests"
 msgstr "طلبات المخزن"
 
@@ -3638,3 +3637,13 @@ msgstr "وزن توقع المبيعات (%)"
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.res_config_settings_view_form_stock_transfer_request
 msgid "Sales Days for Full Forecast"
 msgstr "أيام البيع اللازمة للاعتماد الكامل على التوقع"
+
+#. module: ff_stock_transfer_request
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_tracking
+msgid "Request Tracking"
+msgstr "متابعة الطلبات"
+
+#. module: ff_stock_transfer_request
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_planning
+msgid "Reports and Targets"
+msgstr "التقارير والمستهدفات"

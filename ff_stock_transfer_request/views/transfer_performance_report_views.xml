@@ -62,5 +62,5 @@
         <field name="name">Transfer Performance Analysis</field><field name="res_model">ff.stock.transfer.performance.report</field>
         <field name="view_mode">pivot,graph,list</field><field name="search_view_id" ref="view_transfer_performance_search"/>
     </record>
-    <menuitem id="menu_transfer_performance_report" name="Transfer Performance Analysis" parent="menu_transfer_request_root" action="action_transfer_performance_report" sequence="80" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+    <menuitem id="menu_transfer_performance_report" name="Transfer Performance Analysis" parent="menu_transfer_planning" action="action_transfer_performance_report" sequence="20" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
 </odoo>
