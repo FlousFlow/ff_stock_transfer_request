@@ -554,11 +554,12 @@ class StockTransferRequest(models.Model):
         for vals in vals_list:
             if not self.env.su:
                 self._check_role('ff_stock_transfer_request.group_transfer_request_user')
-                allowed = {'name', 'request_date', 'company_id', 'user_id',
+                allowed = {'state', 'name', 'request_date', 'company_id', 'user_id',
                            'source_warehouse_id', 'destination_warehouse_id', 'line_ids',
                            'requested_delivery_date', 'reorder_enabled', 'reorder_interval_days',
                            'reorder_parent_id'}
-                if set(vals) - allowed or vals.get('user_id', self.env.uid) != self.env.uid:
+                if (vals.get('state', 'draft') != 'draft' or set(vals) - allowed
+                        or vals.get('user_id', self.env.uid) != self.env.uid):
                     raise AccessError(_('Only draft request details can be supplied when creating a request.'))
                 if vals.get('reorder_parent_id'):
                     parent = self.browse(vals['reorder_parent_id'])
