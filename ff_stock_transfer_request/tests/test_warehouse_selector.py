@@ -31,6 +31,10 @@ class TestTransferWarehouseSelector(TransactionCase):
             'property_warehouse_id': cls.destination.id,
             'visible_warehouse_ids': [Command.set([cls.destination.id])],
         })
+        cls.env['ff.transfer.supply.route'].create({
+            'company_id': cls.company.id, 'destination_id': cls.destination.id,
+            'source_ids': [Command.set([cls.source.id])], 'default_source_id': cls.source.id,
+        })
         cls.source.write({'visibility_mode': 'hide', 'restricted_user_ids': [Command.link(cls.user.id)]})
         cls.request = cls.env['ff.stock.transfer.request'].with_user(cls.user)
 

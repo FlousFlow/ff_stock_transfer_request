@@ -60,3 +60,18 @@ on an isolated database copy. Warehouse read restrictions remain in force.
 - Added company-scoped category opening targets, optional warehouse overrides and standard list import.
 - Forecast weighting increases with distinct selling days in the configured history window. No net sales retain the opening target.
 - Validated category precedence, blending, duplicate draft prevention and manager-only configuration on an isolated copy of aghsan_test.
+
+## 2026-12-23 — 20.0.1.0.55 warehouse assignments
+
+- Added company-dependent request warehouses on users, with the standard sales warehouse retained as a fallback.
+- Added destination supply routes with allowed sources and an optional default. Without a route, only the company main source is allowed.
+- Any authorized user assigned to the source can prepare or ship; destination users can receive. Preparation changes remain serialized by the request lock and the latest preparer is recorded.
+- Existing requests and stock moves are unchanged. Drafts with an unconfigured source must be corrected before submission.
+- Verified on a disposable Odoo 20 database. No customer databases were upgraded.
+
+## 2026-12-23 — 20.0.1.0.56 Arabic configuration help
+
+- Added Arabic translation for Configuration and field help for request warehouses and supply routes.
+- Added descriptive help to route fields and clarified the user warehouse fallback. No assignment or stock data changed.
+- Odoo 20 local upgrade passed 26 post-tests. Verified Arabic menu and field help through the ORM.
+- Upgraded aghsan_test only, with database and filestore backup at /var/backups/odoo/stock-transfer-test-56-20261223T113212Z. Test health returned HTTP 200. Live remained running and unchanged.

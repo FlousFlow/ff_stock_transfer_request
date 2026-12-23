@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.54',
+    'version': '20.0.1.0.56',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """
@@ -26,6 +26,7 @@ and manager-only performance reporting are included.
         'data/ir_cron.xml',
         'report/transfer_statement.xml',
         'views/stock_transfer_request_views.xml',
+        'views/transfer_assignment_views.xml',
         'views/transfer_performance_report_views.xml',
         'views/stock_transfer_request_wizard_views.xml',
         'views/res_config_settings_views.xml',

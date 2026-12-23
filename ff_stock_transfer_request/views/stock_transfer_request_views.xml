@@ -68,7 +68,8 @@
                         <group>
                             <field name="company_id" readonly="id != False" groups="base.group_multi_company"/>
                             <field name="destination_warehouse_id" string="Destination Warehouse" required="1" readonly="not can_edit or warehouse_locked" force_save="1" options="{'no_create': True, 'no_open': True}"/>
-                            <field name="source_choice_id" string="Source Warehouse" readonly="not can_edit" required="1" domain="[('company_id', '=', company_id), ('active', '=', True), ('id', '!=', destination_warehouse_id)]" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="allowed_source_choice_ids" invisible="1"/>
+                            <field name="source_choice_id" string="Source Warehouse" readonly="not can_edit" required="1" domain="[('id', 'in', allowed_source_choice_ids)]" options="{'no_create': True, 'no_open': True}"/>
                         </group>
                         <group>
                             <field name="user_id" readonly="1" invisible="state == 'draft'"/>

@@ -10,3 +10,5 @@ from . import forecast_target
 from . import stock_balance_report
 
 from . import warehouse_choice
+
+from . import supply_route

@@ -3647,3 +3647,90 @@ msgstr "متابعة الطلبات"
 #: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_planning
 msgid "Reports and Targets"
 msgstr "التقارير والمستهدفات"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_res_users__ff_transfer_warehouse_id
+msgid "Request Warehouse"
+msgstr "مخزن الطلبات"
+
+#. module: ff_stock_transfer_request
+#: model:ir.actions.act_window,name:ff_stock_transfer_request.action_transfer_supply_route
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_supply_routes
+msgid "Supply Routes"
+msgstr "مصادر التوريد"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_transfer_supply_route__destination_id
+msgid "Destination"
+msgstr "الوجهة"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_transfer_supply_route__source_ids
+msgid "Allowed Sources"
+msgstr "المخازن المسموح الطلب منها"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_transfer_supply_route__default_source_id
+msgid "Default Source"
+msgstr "مخزن التوريد الافتراضي"
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only an administrator can change the request warehouse."
+msgstr "يمكن لمدير النظام فقط تغيير مخزن الطلبات."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Select an active warehouse in the current company."
+msgstr "اختر مخزنًا نشطًا في الشركة الحالية."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Select an allowed supply warehouse for this destination. Configure supply routes or the company main source."
+msgstr "اختر مخزن توريد مسموحًا لهذه الوجهة. اضبط مصادر التوريد أو المصدر الرئيسي للشركة."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/supply_route.py:0
+msgid "Choose active sources in the same company, different from the destination. The default source must be one of them."
+msgstr "اختر مصادر نشطة من نفس الشركة تختلف عن الوجهة. يجب أن يكون المصدر الافتراضي ضمنها."
+
+#. module: ff_stock_transfer_request
+#: model:ir.actions.act_window,name:ff_stock_transfer_request.action_transfer_user_warehouses
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_user_warehouses
+msgid "User Warehouses"
+msgstr "مخازن المستخدمين"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_user_warehouse_form
+msgid "Standard Warehouse Fallback"
+msgstr "مخزن المستخدم الافتراضي البديل"
+
+
+#. module: ff_stock_transfer_request
+#: model:ir.ui.menu,name:ff_stock_transfer_request.menu_transfer_configuration
+msgid "Configuration"
+msgstr "الإعدادات"
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_res_users__ff_transfer_warehouse_id
+msgid "Destination warehouse for transfer requests created by this user in the current company. If empty, the standard user warehouse is used."
+msgstr "مخزن وجهة طلبات التحويل لهذا المستخدم في الشركة الحالية. إذا تركته فارغًا يُستخدم مخزن المستخدم الافتراضي في أودو."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_transfer_supply_route__destination_id
+msgid "Warehouse that receives products from the allowed sources."
+msgstr "المخزن الذي يستلم المنتجات من مخازن التوريد المسموح بها."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_transfer_supply_route__source_ids
+msgid "Warehouses that may supply this destination."
+msgstr "المخازن التي يُسمح بطلب المنتجات منها لهذه الوجهة."
+
+#. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_transfer_supply_route__default_source_id
+msgid "Preselected source for new requests to this destination. It must be one of the allowed sources."
+msgstr "مخزن التوريد المحدد تلقائيًا للطلبات الجديدة لهذه الوجهة. يجب أن يكون ضمن المخازن المسموح الطلب منها."

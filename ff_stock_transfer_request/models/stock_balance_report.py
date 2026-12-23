@@ -94,9 +94,9 @@ class StockBalanceReport(models.Model):
         company, warehouse = rows.company_id, rows.warehouse_id
         if company != self.env.company:
             raise UserError(self.env._('Switch to the request company before performing this operation.'))
-        main = company.sudo().ff_transfer_request_main_warehouse_id
+        main = Request._source_for_destination(company, warehouse)
         if not main:
-            raise UserError(self.env._('Configure the main source warehouse for this company before creating requests.'))
+            raise UserError(self.env._('Configure a supply source for this destination before creating requests.'))
         if not warehouse.active:
             raise UserError(self.env._('Select an active destination warehouse.'))
         if warehouse not in Request._allowed_branch_warehouses(company):

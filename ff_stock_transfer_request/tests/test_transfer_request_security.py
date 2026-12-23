@@ -70,6 +70,12 @@ class TestStockTransferRequestSecurity(TransactionCase):
         other_source = self.env['stock.warehouse'].create({
             'name': 'Unauthorized Source Warehouse', 'code': 'USW', 'company_id': company.id,
         })
+        with self.assertRaises(ValidationError):
+            request.with_user(user).write({'source_warehouse_id': other_source.id})
+        self.env['ff.transfer.supply.route'].create({
+            'company_id': company.id, 'destination_id': destination.id,
+            'source_ids': [Command.set([source.id, other_source.id])], 'default_source_id': source.id,
+        })
         request.with_user(user).write({'source_warehouse_id': other_source.id})
         self.assertEqual(request.source_warehouse_id, other_source)
         request.with_user(user).write({'source_warehouse_id': source.id})
@@ -168,6 +174,11 @@ class TestStockTransferRequestSecurity(TransactionCase):
         ship_type = 'ff_stock_transfer_request.activity_transfer_ship'
         receive_type = 'ff_stock_transfer_request.activity_transfer_receive'
 
+        for destination in (second, main):
+            self.env['ff.transfer.supply.route'].create({
+                'company_id': company.id, 'destination_id': destination.id,
+                'source_ids': [Command.set([first.id])], 'default_source_id': first.id,
+            })
         for destination, requester, outsider in [(second, receiver, main_user), (main, main_user, receiver)]:
             with self.subTest(destination=destination.name):
                 initial_source = Quant._get_available_quantity(product, first.lot_stock_id)
@@ -432,8 +443,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
         operational.action_fill_prepared_shipment()
         self.assertEqual(operational.shipment_line_ids.prepared_ship_qty, 5)
         self.assertEqual(request.prepared_by, officer)
-        with self.assertRaisesRegex(UserError, 'Another employee'):
-            request.with_user(second_officer).action_fill_prepared_shipment()
+        request.with_user(second_officer).action_fill_prepared_shipment()
+        self.assertEqual(request.prepared_by, second_officer)
         with self.assertRaises(AccessError):
             request.with_user(requester).write({'shipment_line_ids': [Command.update(request.line_ids.id, {'prepared_ship_qty': 2})]})
         with self.assertRaises(AccessError):
@@ -866,6 +877,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
             action.with_user(employee).with_context(active_model=Report._name, active_ids=rows.ids + foreign_row.ids).run()
         with self.assertRaisesRegex(UserError, 'one warehouse'):
             (rows.sudo() | foreign_row).with_user(manager).action_create_transfer_request()
+        self.env['ff.transfer.supply.route'].create({
+            'company_id': company.id, 'destination_id': main.id,
+            'source_ids': [Command.set([branch.id])], 'default_source_id': branch.id,
+        })
         main_result = main_row.with_user(officer).action_create_transfer_request()
         main_draft = Request.with_user(officer).browse(main_result['res_id'])
         self.assertEqual(main_draft.destination_warehouse_id, main)

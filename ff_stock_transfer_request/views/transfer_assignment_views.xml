@@ -1,0 +1,101 @@
+<odoo>
+    <record id="view_users_transfer_warehouse" model="ir.ui.view">
+        <field name="name">res.users.transfer.warehouse</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='other_preferences']" position="inside">
+                <field name="ff_transfer_warehouse_id" groups="base.group_erp_manager"
+                       domain="[('active', '=', True)]"
+                       options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_transfer_supply_route_list" model="ir.ui.view">
+        <field name="name">ff.transfer.supply.route.list</field>
+        <field name="model">ff.transfer.supply.route</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="destination_id"/>
+                <field name="source_ids" widget="many2many_tags"/>
+                <field name="default_source_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_transfer_supply_route_form" model="ir.ui.view">
+        <field name="name">ff.transfer.supply.route.form</field>
+        <field name="model">ff.transfer.supply.route</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="destination_id" domain="[('company_id', '=', company_id), ('active', '=', True)]"/>
+                        <field name="source_ids" widget="many2many_tags" domain="[('company_id', '=', company_id), ('active', '=', True), ('id', '!=', destination_id)]"/>
+                        <field name="default_source_id" domain="[('id', 'in', source_ids)]"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_transfer_supply_route" model="ir.actions.act_window">
+        <field name="name">Supply Routes</field>
+        <field name="res_model">ff.transfer.supply.route</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_transfer_configuration" name="Configuration" parent="menu_transfer_request_root"
+              sequence="90" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+    <menuitem id="menu_transfer_supply_routes" name="Supply Routes" parent="menu_transfer_configuration"
+              action="action_transfer_supply_route" sequence="10" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+    <record id="view_transfer_user_warehouse_list" model="ir.ui.view">
+        <field name="name">res.users.transfer.warehouse.list</field>
+        <field name="priority">99</field>
+        <field name="model">res.users</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0">
+                <field name="name"/>
+                <field name="login"/>
+                <field name="ff_transfer_warehouse_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_transfer_user_warehouse_form" model="ir.ui.view">
+        <field name="name">res.users.transfer.warehouse.form</field>
+        <field name="priority">99</field>
+        <field name="model">res.users</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0">
+                <sheet>
+                    <group>
+                        <field name="name" readonly="1"/>
+                        <field name="login" readonly="1"/>
+                        <field name="company_ids" widget="many2many_tags" readonly="1" groups="base.group_multi_company"/>
+                        <field name="ff_transfer_warehouse_id" domain="[('active', '=', True)]" options="{'no_create': True}"/>
+                        <field name="property_warehouse_id" string="Standard Warehouse Fallback" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_transfer_user_warehouses" model="ir.actions.act_window">
+        <field name="name">User Warehouses</field>
+        <field name="res_model">res.users</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('share', '=', False)]</field>
+    </record>
+    <record id="action_transfer_user_warehouses_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_transfer_user_warehouse_list"/>
+        <field name="act_window_id" ref="action_transfer_user_warehouses"/>
+    </record>
+    <record id="action_transfer_user_warehouses_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_transfer_user_warehouse_form"/>
+        <field name="act_window_id" ref="action_transfer_user_warehouses"/>
+    </record>
+    <menuitem id="menu_transfer_user_warehouses" name="User Warehouses" parent="menu_transfer_configuration"
+              action="action_transfer_user_warehouses" sequence="20" groups="base.group_erp_manager"/>
+</odoo>
