@@ -75,3 +75,10 @@ on an isolated database copy. Warehouse read restrictions remain in force.
 - Added descriptive help to route fields and clarified the user warehouse fallback. No assignment or stock data changed.
 - Odoo 20 local upgrade passed 26 post-tests. Verified Arabic menu and field help through the ORM.
 - Upgraded aghsan_test only, with database and filestore backup at /var/backups/odoo/stock-transfer-test-56-20261223T113212Z. Test health returned HTTP 200. Live remained running and unchanged.
+
+## 2026-12-23 — 20.0.1.0.56 live deployment
+
+- Published code commit 0a00f84 to 20.0. Live aghsan was upgraded from 20.0.1.0.54.
+- The first deployment rolled back after a redundant health probe timed out. Corrected the probe and successfully repeated the upgrade.
+- Verified installed version, Arabic menu and field help through the live ORM. Live service and HTTP health passed. No open transfer requests existed at preflight.
+- Successful pre-upgrade backup: /var/backups/odoo/stock-transfer-live-56-20261223T114303Z.
