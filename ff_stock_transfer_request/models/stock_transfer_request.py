@@ -499,7 +499,9 @@ class StockTransferRequest(models.Model):
             record.can_release_preparation = source_access and record.state == 'submitted' and bool(record.prepared_by)
             record.can_request_remaining = allowed and own and record.state == 'completed' and not record.remaining_request_id and any(line.remaining_to_ship > 0 for line in record.line_ids)
             record.can_receive = allowed and (manager or branch_access) and record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy')
-            record.can_settle = allowed and manager and record.state == 'receipt_discrepancy'
+            # Either warehouse involved may return the outstanding transit
+            # quantity to the source. Inventory loss remains manager-only.
+            record.can_settle = allowed and (manager or branch_access or source_access) and record.state == 'receipt_discrepancy'
             record.can_cancel = allowed and manager and record.state in ('draft', 'submitted') and not record.sudo().picking_ids.filtered(lambda p: p.state == 'done')
             record.can_reorder = allowed and own and record.state == 'completed'
             record.can_stop_reorder = allowed and own and record.reorder_enabled and record.state != 'draft'
@@ -964,7 +966,10 @@ class StockTransferRequest(models.Model):
             elif record.state in ('awaiting_receipt', 'partially_received', 'receipt_discrepancy'):
                 receivers = record._eligible_transfer_users(record._warehouse_role_users(record.destination_warehouse_id, 'receiver'))
                 if record.state == 'receipt_discrepancy':
-                    recipients['discrepancy'] = managers
+                    # The source warehouse shipper must see an actionable
+                    # follow-up when the destination reports a shortage.
+                    discrepancy_reviewers = managers | record._eligible_transfer_users(record.shipped_by)
+                    recipients['discrepancy'] = discrepancy_reviewers
                     # Managers already have a discrepancy review; don't give them a duplicate receipt task.
                     recipients['receive'] = receivers
                 else:
@@ -1506,7 +1511,8 @@ class StockTransferRequest(models.Model):
     def action_open_settlement(self):
         self.ensure_one()
         self.check_access('read')
-        self._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
+        self._check_discrepancy_warehouse_access()
         if self.state != 'receipt_discrepancy':
             raise UserError(_('Only open receipt discrepancies can be settled.'))
         return {
@@ -1519,13 +1525,15 @@ class StockTransferRequest(models.Model):
 
     def _settle_discrepancy(self, quantities, lot_quantities, resolution, reason):
         self.ensure_one()
-        self._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+        self._check_role('ff_stock_transfer_request.group_transfer_request_user')
         self._lock_request()
-        self._check_warehouse_access('receiver')
+        self._check_discrepancy_warehouse_access()
         if self.state != 'receipt_discrepancy':
             raise UserError(_('Only open receipt discrepancies can be settled.'))
         if resolution not in ('return', 'loss'):
             raise ValidationError(_('Select a valid discrepancy resolution.'))
+        if resolution == 'loss' and not self._is_manager():
+            raise AccessError(_('Only a transfer manager can approve inventory loss.'))
         reason = (reason or '').strip()
         if not reason:
             raise ValidationError(_('A reason is required to settle a discrepancy.'))
@@ -1566,6 +1574,18 @@ class StockTransferRequest(models.Model):
         self._sync_transfer_activities()
         self._notify_transfer(self.user_id | self.shipped_by | self.received_by, 'settled')
         return True
+
+    def _check_discrepancy_warehouse_access(self):
+        """Allow operational users of either warehouse to return transit stock."""
+        self.ensure_one()
+        if self._is_manager():
+            return self._check_warehouse_access('receiver')
+        assigned = self._assigned_warehouse(self.env.user, self.company_id)
+        if assigned == self.source_warehouse_id:
+            return self._check_warehouse_access('officer')
+        if assigned == self.destination_warehouse_id:
+            return self._check_warehouse_access('receiver')
+        raise AccessError(_('You are not authorized to operate this warehouse.'))
 
     def _post_transit_loss(self, quantities, lot_quantities):
         self.ensure_one()

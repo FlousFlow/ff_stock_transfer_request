@@ -37,10 +37,10 @@
                 <field name="has_tracking" invisible="1"/>
                 <group>
                     <field name="request_id" options="{'no_open': True}"/>
-                    <field name="resolution" invisible="not settlement_mode" required="settlement_mode" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
+                    <field name="resolution" invisible="not settlement_mode" required="settlement_mode"/>
                 </group>
                 <div class="alert alert-info" role="status" invisible="settlement_mode">Enter the actual delivered quantities or use Receive All after physically checking the shipment.</div>
-                <div class="alert alert-warning" role="alert" invisible="not settlement_mode">Only enter quantities to return or write off. A reason is required.</div>
+                <div class="alert alert-warning" role="alert" invisible="not settlement_mode">Enter only the outstanding quantity being returned to the source warehouse. A reason is required. Inventory loss approval is restricted to transfer managers.</div>
                 <field name="line_ids">
                     <list editable="bottom" create="0" delete="0" decoration-warning="difference_qty &gt; 0" decoration-danger="difference_qty &lt; 0 or quantity &lt; 0">
                         <field name="product_id" force_save="1" options="{'no_open': True}"/>

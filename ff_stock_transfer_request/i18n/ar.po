@@ -1368,14 +1368,20 @@ msgstr "يمكن تقديم الطلبات التي ما زالت في حالة 
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_receive_wizard_form
-msgid "Only enter quantities to return or write off. A reason is required."
-msgstr "أدخل فقط الكميات المراد إرجاعها أو شطبها. السبب إلزامي."
+msgid "Enter only the outstanding quantity being returned to the source warehouse. A reason is required. Inventory loss approval is restricted to transfer managers."
+msgstr "أدخل فقط الكمية المتبقية التي ستُعاد إلى المخزن المصدر. السبب إلزامي. اعتماد العجز كفاقد مخزني متاح لمديري التحويلات فقط."
 
 #. module: ff_stock_transfer_request
 #. odoo-python
 #: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
 msgid "Only open receipt discrepancies can be settled."
 msgstr "يمكن تسوية فروق الاستلام المفتوحة فقط."
+
+#. module: ff_stock_transfer_request
+#. odoo-python
+#: code:addons/ff_stock_transfer_request/models/stock_transfer_request.py:0
+msgid "Only a transfer manager can approve inventory loss."
+msgstr "يمكن لمدير التحويلات فقط اعتماد العجز كفاقد مخزني."
 
 #. module: ff_stock_transfer_request
 #. odoo-python
@@ -1753,8 +1759,8 @@ msgstr "سبب فرق الاستلام"
 
 #. module: ff_stock_transfer_request
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
-msgid "Receipt discrepancy is open. Confirm the remaining receipt or ask a manager to settle it."
-msgstr "يوجد فرق استلام مفتوح. أكد استلام المتبقي أو اطلب من المدير تسوية الفرق."
+msgid "Receipt discrepancy is open. Confirm the remaining receipt or return the outstanding quantity to the source warehouse. Inventory loss requires manager approval."
+msgstr "يوجد فرق استلام مفتوح. أكد استلام المتبقي أو أعد الكمية المتبقية للمخزن المصدر. اعتماد العجز كفاقد مخزني يتطلب موافقة المدير."
 
 #. module: ff_stock_transfer_request
 #. odoo-python

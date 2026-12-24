@@ -55,7 +55,7 @@
                         The shipped goods have been processed. Some originally requested quantities were not shipped.
                     </div>
                     <div class="alert alert-warning" role="alert" invisible="state != 'receipt_discrepancy'">
-                        Receipt discrepancy is open. Confirm the remaining receipt or ask a manager to settle it.
+                        Receipt discrepancy is open. Confirm the remaining receipt or return the outstanding quantity to the source warehouse. Inventory loss requires manager approval.
                     </div>
                     <div class="alert alert-info" role="status" invisible="state != 'submitted' or can_ship">
                         Waiting for the source warehouse to prepare the shipment.

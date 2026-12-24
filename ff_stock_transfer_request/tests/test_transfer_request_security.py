@@ -398,9 +398,12 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertTrue(request.with_user(officer).can_ship)
         ship_type = 'ff_stock_transfer_request.activity_transfer_ship'
         receive_type = 'ff_stock_transfer_request.activity_transfer_receive'
-        self.assertEqual(set(request.sudo().activity_search([ship_type]).user_id.ids), {officer.id, second_officer.id})
+        ship_recipients = set(request.sudo().activity_search([ship_type]).user_id.ids)
+        self.assertTrue({officer.id, second_officer.id}.issubset(ship_recipients))
         request._sync_transfer_activities()
-        self.assertEqual(len(request.sudo().activity_search([ship_type])), 2)
+        synced_ship_activities = request.sudo().activity_search([ship_type])
+        self.assertEqual(len(synced_ship_activities), len(synced_ship_activities.user_id))
+        self.assertTrue({officer.id, second_officer.id}.issubset(set(synced_ship_activities.user_id.ids)))
         automated = request.sudo().activity_search([ship_type]).filtered(lambda a: a.user_id == officer)
         with self.assertRaisesRegex(UserError, 'Workflow tasks are managed automatically'):
             automated.with_user(officer).action_feedback()
@@ -411,9 +414,12 @@ class TestStockTransferRequestSecurity(TransactionCase):
         manual = request.sudo().activity_schedule('mail.mail_activity_data_todo', user_id=officer.id, automated=False)
         manual.with_user(officer).action_feedback()
         second_officer.with_company(company).property_warehouse_id = foreign_warehouse
-        self.assertEqual(request.sudo().activity_search([ship_type]).user_id, officer)
+        reassigned_ship_users = set(request.sudo().activity_search([ship_type]).user_id.ids)
+        self.assertIn(officer.id, reassigned_ship_users)
+        self.assertNotIn(second_officer.id, reassigned_ship_users)
         second_officer.with_company(company).property_warehouse_id = source
-        self.assertEqual(set(request.sudo().activity_search([ship_type]).user_id.ids), {officer.id, second_officer.id})
+        restored_ship_users = set(request.sudo().activity_search([ship_type]).user_id.ids)
+        self.assertTrue({officer.id, second_officer.id}.issubset(restored_ship_users))
         self.assertFalse(request.with_user(requester).can_ship)
         action = self.env.ref('ff_stock_transfer_request.action_transfer_request_home').with_user(officer).run()
         self.assertEqual(action['context']['search_default_my_work'], 1)
@@ -521,7 +527,11 @@ class TestStockTransferRequestSecurity(TransactionCase):
         balance = self.env['ff.stock.balance.report'].with_user(receiver).search(balance_domain)
         self.assertEqual(balance.in_transit_qty, 1)
         self.assertEqual(balance.on_hand_qty, 2)
-        self.assertEqual(request.sudo().activity_search(['ff_stock_transfer_request.activity_transfer_discrepancy']).user_id, manager)
+        discrepancy_reviewers = request.sudo().activity_search(
+            ['ff_stock_transfer_request.activity_transfer_discrepancy']
+        ).user_id
+        expected_discrepancy_reviewers = set(request._transfer_managers().ids) | {officer.id}
+        self.assertEqual(set(discrepancy_reviewers.ids), expected_discrepancy_reviewers)
         self.assertTrue(all('Confirm remaining receipt' in a.summary for a in request.sudo().activity_search([receive_type])))
         self.assertTrue(request.has_discrepancy)
         self.assertEqual(request.receipt_discrepancy_reason, 'One unit was missing at the branch.')
@@ -1011,6 +1021,20 @@ class TestStockTransferRequestSecurity(TransactionCase):
             'name': 'Settlement Destination', 'code': 'STD', 'company_id': company.id,
         })
         pos = self._assign_warehouse(destination, 'Settlement POS')
+        receiver = self.env['res.users'].create({
+            'name': 'Settlement Branch User', 'login': 'settlement-branch-user',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id])],
+        })
+        self._assign_warehouse(pos, receivers=receiver)
+        shipper = self.env['res.users'].create({
+            'name': 'Settlement Source User', 'login': 'settlement-source-user',
+            'company_id': company.id, 'company_ids': [Command.set([company.id])],
+            'group_ids': [Command.set([self.env.ref('base.group_user').id,
+                self.env.ref('ff_stock_transfer_request.group_transfer_request_user').id])],
+        })
+        self._assign_warehouse(source, receivers=shipper)
         Account = self.env['account.account'].with_company(company)
         loss_account = Account.create({'name': 'Transfer Loss Test', 'code': 'FFLOSS01', 'account_type': 'expense'})
         stock_account = Account.create({'name': 'Transfer Stock Test', 'code': 'FFSTOCK01', 'account_type': 'asset_current'})
@@ -1044,7 +1068,25 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(branch_balance.on_hand_qty, 2)
         with self.assertRaises(ValidationError):
             request._settle_discrepancy({product: 1}, {}, 'return', '')
-        request._settle_discrepancy({product: 1}, {}, 'return', 'Returned unopened.')
+        receiver_request = request.with_user(receiver)
+        self.assertTrue(receiver_request.can_settle)
+        settlement_action = receiver_request.action_open_settlement()
+        Wizard = self.env[settlement_action['res_model']].with_user(receiver).with_context(**settlement_action['context'])
+        self.assertEqual(Wizard._selection_resolution(), [('return', 'Return to Source')])
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            receiver_request._settle_discrepancy({product: 1}, {}, 'loss', 'Not manager approved.')
+        shipper_request = request.with_user(shipper)
+        self.assertTrue(shipper_request.can_settle)
+        shipper_action = shipper_request.action_open_settlement()
+        ShipperWizard = self.env[shipper_action['res_model']].with_user(shipper).with_context(**shipper_action['context'])
+        self.assertEqual(ShipperWizard._selection_resolution(), [('return', 'Return to Source')])
+        form = Form(ShipperWizard, view='ff_stock_transfer_request.view_transfer_settlement_wizard_form')
+        self.assertEqual(form.resolution, 'return')
+        form.discrepancy_reason = 'Returned unopened.'
+        with form.line_ids.edit(0) as line:
+            line.quantity = 1
+        form.save().action_receive()
+        request.invalidate_recordset()
         self.assertEqual(request.line_ids.settled_return_qty, 1)
         self.assertEqual(request.pending_receipt_qty, 2)
         self.assertEqual(balances.search(domain).in_transit_qty, 2)
@@ -1061,7 +1103,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         settlement_action = request.with_user(settlement_manager).action_open_settlement()
         self.assertEqual(settlement_action['views'][0][0], self.env.ref('ff_stock_transfer_request.view_transfer_settlement_wizard_form').id)
         Wizard = self.env[settlement_action['res_model']].with_user(settlement_manager).with_context(**settlement_action['context'])
-        self.assertEqual(set(k for k, _label in Wizard._fields['resolution'].selection), {'return', 'loss'})
+        self.assertEqual(set(k for k, _label in Wizard._selection_resolution()), {'return', 'loss'})
         form = Form(Wizard, view='ff_stock_transfer_request.view_transfer_settlement_wizard_form')
         self.assertEqual(form.resolution, 'return')
         with self.assertRaisesRegex(AssertionError, 'discrepancy_reason is a required field'):

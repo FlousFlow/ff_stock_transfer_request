@@ -119,10 +119,17 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
     request_id = fields.Many2one('ff.stock.transfer.request', string='Request', required=True, readonly=True)
     discrepancy_reason = fields.Text(string='Discrepancy Reason')
     settlement_mode = fields.Boolean(readonly=True, default=False)
-    resolution = fields.Selection([('return', 'Return to Source'), ('loss', 'Inventory Loss')])
+    resolution = fields.Selection(selection='_selection_resolution')
     line_ids = fields.One2many('ff.stock.transfer.receive.wizard.line', 'wizard_id', string='Line')
     has_difference = fields.Boolean(compute='_compute_has_difference')
     has_tracking = fields.Boolean(compute='_compute_has_difference')
+
+    @api.model
+    def _selection_resolution(self):
+        options = [('return', 'Return to Source')]
+        if self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_manager'):
+            options.append(('loss', 'Inventory Loss'))
+        return options
 
     @api.depends('line_ids.expected_qty', 'line_ids.quantity', 'line_ids.lot_key')
     def _compute_has_difference(self):
@@ -136,16 +143,19 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
         request = self.env['ff.stock.transfer.request'].browse(self.env.context.get('default_request_id')).exists()
         if request:
             request._check_role('ff_stock_transfer_request.group_transfer_request_user')
-            request._check_warehouse_access('receiver')
             values['request_id'] = request.id
             pending = request._pending_by_product()
-            settling = values.get('settlement_mode', False)
+            settling = values.get('settlement_mode', self.env.context.get('default_settlement_mode', False))
+            if settling:
+                request._check_discrepancy_warehouse_access()
+            else:
+                request._check_warehouse_access('receiver')
             if not settling:
                 values['resolution'] = False
             if settling and values.get('resolution') not in ('return', 'loss'):
                 values['resolution'] = 'return'
-            if settling:
-                request._check_role('ff_stock_transfer_request.group_transfer_request_manager')
+            if settling and values.get('resolution') == 'loss' and not request._is_manager():
+                values['resolution'] = 'return'
             outstanding_lots = request._outstanding_lots()
             lines = []
             for line in request.line_ids:
@@ -200,7 +210,10 @@ class StockTransferRequestReceiveWizard(models.TransientModel):
                 raise ValidationError(_('Select the actual lots or serial numbers for tracked products.'))
             quantities[line.product_id] = quantities.get(line.product_id, 0.0) + line.quantity
         self.request_id._check_role('ff_stock_transfer_request.group_transfer_request_user')
-        self.request_id._check_warehouse_access('receiver')
+        if self.settlement_mode:
+            self.request_id._check_discrepancy_warehouse_access()
+        else:
+            self.request_id._check_warehouse_access('receiver')
         pending = self.request_id._pending_by_product()
         expected_products = {line.product_id for line in self.request_id.line_ids
                              if line.product_id.uom_id.compare(pending.get(line.product_id.id, 0), 0) > 0}
