@@ -5,6 +5,10 @@
         <field name="inherit_id" ref="base.view_users_form"/>
         <field name="arch" type="xml">
             <xpath expr="//group[@name='other_preferences']" position="inside">
+                <field name="ff_transfer_warehouse_ids" widget="many2many_tags" groups="base.group_erp_manager"
+                       domain="[('company_id', 'in', allowed_company_ids), ('active', '=', True)]"
+                       options="{'no_create': True}"
+                       help="Warehouses this user may request stock for in their enabled companies."/>
                 <field name="ff_transfer_warehouse_id" groups="base.group_erp_manager"
                        domain="[('active', '=', True)]"
                        options="{'no_create': True}"/>
@@ -56,7 +60,8 @@
             <list create="0" delete="0">
                 <field name="name"/>
                 <field name="login"/>
-                <field name="ff_transfer_warehouse_id"/>
+                <field name="ff_transfer_warehouse_ids" widget="many2many_tags"/>
+                <field name="ff_transfer_warehouse_id" optional="hide"/>
             </list>
         </field>
     </record>
@@ -71,7 +76,12 @@
                         <field name="name" readonly="1"/>
                         <field name="login" readonly="1"/>
                         <field name="company_ids" widget="many2many_tags" readonly="1" groups="base.group_multi_company"/>
-                        <field name="ff_transfer_warehouse_id" domain="[('active', '=', True)]" options="{'no_create': True}"/>
+                        <field name="ff_transfer_warehouse_ids" widget="many2many_tags"
+                               domain="[('company_id', 'in', allowed_company_ids), ('active', '=', True)]"
+                               options="{'no_create': True}"/>
+                        <field name="ff_transfer_warehouse_id" string="Default Request Warehouse"
+                               domain="[('company_id', 'in', allowed_company_ids), ('active', '=', True)]"
+                               options="{'no_create': True}"/>
                         <field name="property_warehouse_id" string="Standard Warehouse Fallback" readonly="1"/>
                     </group>
                 </sheet>

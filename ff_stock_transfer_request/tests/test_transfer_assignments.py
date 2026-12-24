@@ -56,3 +56,29 @@ class TestTransferAssignments(TransactionCase):
         user.sudo().with_company(self.company).write({'ff_transfer_warehouse_id': False})
         self.assertEqual(user.with_company(self.company)._ff_request_warehouse(),
                          user.with_company(self.company).property_warehouse_id)
+
+    def test_user_can_request_from_any_assigned_destination_warehouse(self):
+        user = self.users[0]
+        user.sudo().write({'ff_transfer_warehouse_ids': [Command.set([self.branch.id, self.other.id])]})
+        self.assertEqual(set(user._ff_request_warehouses().ids), {self.branch.id, self.other.id})
+        self.assertEqual(user._ff_request_warehouse(), self.branch)
+        self.env['ff.transfer.supply.route'].create({
+            'company_id': self.company.id, 'destination_id': self.other.id,
+            'source_ids': [Command.set([self.source.id])], 'default_source_id': self.source.id,
+        })
+
+        Request = self.env['ff.stock.transfer.request'].with_user(user)
+        defaults = Request.default_get(['destination_warehouse_id'])
+        self.assertEqual(defaults['destination_warehouse_id'], self.branch.id)
+        request = Request.create({'destination_warehouse_id': self.other.id})
+        self.assertEqual(request.destination_warehouse_id, self.other)
+        self.assertTrue(request.with_user(user).has_access('read'))
+        self.assertIn(self.other.id, Request.action_open_requests()['context']['ff_assigned_warehouse_ids'])
+        with self.assertRaises(AccessError):
+            Request.create({'destination_warehouse_id': self.source.id})
+
+        invalid = self.env['stock.warehouse'].create({
+            'name': 'Inactive Assignment Warehouse', 'code': 'IAW', 'active': False,
+        })
+        with self.assertRaises(ValidationError):
+            user.sudo().write({'ff_transfer_warehouse_ids': [Command.link(invalid.id)]})

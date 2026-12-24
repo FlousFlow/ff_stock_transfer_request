@@ -33,6 +33,9 @@
                 <field name="warehouse_id" groups="ff_stock_transfer_request.group_transfer_request_manager"/>
                 <field name="default_code"/>
                 <field name="barcode"/>
+                <searchpanel>
+                    <field name="warehouse_id" select="multi" enable_counters="1" string="Warehouses"/>
+                </searchpanel>
                 <filter name="available" string="Available Stock" domain="[('available_qty', '&gt;', 0)]"/>
                 <filter name="out_of_stock" string="Out of Stock" domain="[('on_hand_qty', '&lt;=', 0)]"/>
                 <filter name="forecast_needed" string="Forecast Transfer Needed" domain="[('suggested_qty', '&gt;', 0)]"/>
@@ -70,6 +73,26 @@
         <field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/>
         <field name="state">code</field>
         <field name="code">action = (records or model).action_create_forecast_request()</field>
+    </record>
+    <record id="action_export_stock_balances_excel" model="ir.actions.server">
+        <field name="name">Export Selected Stock Balances to Excel</field>
+        <field name="model_id" ref="model_ff_stock_balance_report"/>
+        <field name="binding_model_id" ref="model_ff_stock_balance_report"/>
+        <field name="binding_view_types">list</field>
+        <field name="binding_type">action</field>
+        <field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_export_excel()</field>
+    </record>
+    <record id="action_export_filtered_stock_balances_excel" model="ir.actions.server">
+        <field name="name">Export Filtered Stock Balances to Excel</field>
+        <field name="model_id" ref="model_ff_stock_balance_report"/>
+        <field name="binding_model_id" ref="model_ff_stock_balance_report"/>
+        <field name="binding_view_types">list</field>
+        <field name="binding_type">action</field>
+        <field name="group_ids" eval="[(6, 0, [ref('group_transfer_request_user'), ref('group_transfer_request_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_export_excel(filtered=True)</field>
     </record>
     <menuitem id="menu_stock_balance_report" name="Stock Balances" parent="menu_transfer_request_root"
               action="action_stock_balance_report" sequence="60" groups="ff_stock_transfer_request.group_transfer_request_user,ff_stock_transfer_request.group_transfer_request_manager"/>

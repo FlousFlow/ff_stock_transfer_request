@@ -91,3 +91,17 @@ on an isolated database copy. Warehouse read restrictions remain in force.
 - Published commit `014a59200f0415a0e8bf3801ba3ebaab7304d90a` to GitHub branch `20.0` and upgraded live database `aghsan` to `20.0.1.0.58` from `/opt/odoo/ff-stock-transfer-20.0.1.0.58-live-014a592`.
 - Live pre-upgrade backup: `/var/backups/odoo/ff-stock-transfer-live-20261224T042600Z-pre-20.0.1.0.58` (PostgreSQL custom dump, filestore archive, and Odoo config). No open transfer requests were present at preflight.
 - Verified the installed live module version, active Odoo service, and local HTTP health endpoint. Live authenticated warehouse-role UI flow was not exercised.
+
+## 2026-12-24 — 20.0.1.0.61 stock balance Excel export
+
+- Added list actions to export selected balances or all results matching the current search. Export uses the caller's report access rules and creates a temporary private download record.
+- The workbook includes warehouse, product, identifiers, units, stock and forecast quantities. Numeric values remain numeric; text is written as text.
+- Deployment is limited to the test database. GitHub and live publication are separate steps.
+
+## 2026-12-24 — 20.0.1.0.62 test deployment
+
+- Added multiple request warehouses per user, warehouse-scoped stock balances and a warehouse search panel.
+- Added Excel export for selected or filtered balances. Fixed Odoo 20 binary storage using `BinaryBytes` and linked Arabic action translations.
+- Upgraded `aghsan_test` after a database and filestore backup. The service and health endpoint passed.
+- Generated and opened both Excel workbooks through the ORM in a rolled-back transaction. Confirmed Arabic action names and a report column label. Browser download was not verified.
+- Compared all tracked addon files with the deployed test release before publishing.

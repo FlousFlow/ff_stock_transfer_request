@@ -1,7 +1,11 @@
+from io import BytesIO
 from math import ceil
+
+import xlsxwriter
 
 from odoo import api, fields, models, tools, Command
 from odoo.exceptions import AccessError, UserError
+from odoo.tools.binary import BinaryBytes
 
 
 class StockBalanceReport(models.Model):
@@ -68,6 +72,75 @@ class StockBalanceReport(models.Model):
         self._flush_balance_sources()
         self.invalidate_recordset(flush=False)
         return super().export_data(fields_to_export)
+
+    def action_export_excel(self, filtered=False):
+        """Export selected rows or the complete current search under caller rules."""
+        if not (self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_user')
+                or self.env.user.has_group('ff_stock_transfer_request.group_transfer_request_manager')):
+            raise AccessError(self.env._('You cannot export stock balances.'))
+        if filtered:
+            domain = self.env.context.get('active_domain')
+            if domain is None:
+                raise UserError(self.env._('Open the stock balances list to export its filters.'))
+        else:
+            if not self:
+                raise UserError(self.env._('Select at least one stock balance.'))
+            self.check_access('read')
+            domain = [('id', 'in', self.ids)]
+
+        columns = [
+            'warehouse_id', 'product_id', 'default_code', 'barcode', 'uom_id',
+            'on_hand_qty', 'reserved_qty', 'available_qty', 'in_transit_qty',
+            'opening_target_qty', 'forecast_weight', 'sales_qty', 'daily_demand_qty',
+            'open_request_qty', 'forecast_need_qty', 'suggested_qty',
+        ]
+        labels = self.fields_get(columns, attributes=['string'])
+        output = BytesIO()
+        workbook = xlsxwriter.Workbook(output, {'constant_memory': True, 'strings_to_formulas': False})
+        header = workbook.add_format({'bold': True, 'bg_color': '#714B67', 'font_color': '#FFFFFF'})
+        number = workbook.add_format({'num_format': '#,##0.00####'})
+        sheet = workbook.add_worksheet(self.env._('Stock Balances'))
+        sheet.right_to_left()
+        sheet.freeze_panes(1, 2)
+        for col, field in enumerate(columns):
+            sheet.write_string(0, col, labels[field]['string'], header)
+        sheet.set_column(0, 1, 32)
+        sheet.set_column(2, 4, 20)
+        sheet.set_column(5, len(columns) - 1, 19)
+        row_number = 1
+        offset = 0
+        while True:
+            rows = self.search(domain, order='id', offset=offset, limit=1000)
+            if not rows:
+                break
+            for values in rows.read(columns):
+                if row_number >= 1048576:
+                    workbook.close()
+                    raise UserError(self.env._('Too many rows for one Excel sheet. Narrow the filters.'))
+                for col, field in enumerate(columns):
+                    value = values.get(field)
+                    if isinstance(value, (tuple, list)):
+                        value = value[1]
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        sheet.write_number(row_number, col, value, number)
+                    elif value is not False and value is not None:
+                        sheet.write_string(row_number, col, str(value))
+                row_number += 1
+            offset += len(rows)
+        if row_number == 1:
+            workbook.close()
+            raise UserError(self.env._('No stock balances match the selection.'))
+        sheet.autofilter(0, 0, row_number - 1, len(columns) - 1)
+        workbook.close()
+        export = self.env['ff.stock.balance.export'].create({
+            'file_name': 'stock_balances.xlsx',
+            'file_data': BinaryBytes(output.getvalue(), filename='stock_balances.xlsx'),
+        })
+        return {
+            'type': 'ir.actions.act_url',
+            'url': '/web/content?model=ff.stock.balance.export&id=%s&field=file_data&filename_field=file_name&download=true' % export.id,
+            'target': 'self',
+        }
 
     def action_create_forecast_request(self):
         return self._create_transfer_request(forecast=True)
@@ -327,3 +400,11 @@ class StockQuant(models.Model):
         result = super()._update_available_quantity(*args, **kwargs)
         self.env['ff.stock.balance.report'].invalidate_model(flush=False)
         return result
+
+
+class StockBalanceExport(models.TransientModel):
+    _name = 'ff.stock.balance.export'
+    _description = 'Stock Balance Excel Export'
+
+    file_name = fields.Char(required=True, readonly=True)
+    file_data = fields.Binary(required=True, readonly=True, attachment=False)

@@ -742,6 +742,9 @@ class TestStockTransferRequestSecurity(TransactionCase):
         branch = self.env['stock.warehouse'].create({
             'name': 'Balance Branch', 'code': 'BLB', 'company_id': company.id,
         })
+        other = self.env['stock.warehouse'].create({
+            'name': 'Unassigned Balance Branch', 'code': 'UBB', 'company_id': company.id,
+        })
         def make_user(login, role, warehouse=None):
             user = self.env['res.users'].create({
                 'name': login, 'login': login, 'company_id': company.id,
@@ -754,6 +757,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
             return user
         officer = make_user('balance-officer', 'user', source)
         employee = make_user('balance-employee', 'user', branch)
+        employee.sudo().write({'ff_transfer_warehouse_ids': [Command.set([branch.id, source.id])]})
         unassigned = make_user('balance-unassigned', 'user')
         manager = make_user('balance-manager', 'manager')
         product = self.env['product.product'].create({
@@ -766,12 +770,15 @@ class TestStockTransferRequestSecurity(TransactionCase):
         Quant = self.env['stock.quant']
         Quant._update_available_quantity(product, source.lot_stock_id, 100)
         Quant._update_available_quantity(product, branch.lot_stock_id, 20)
+        Quant._update_available_quantity(product, other.lot_stock_id, 7)
         Quant._update_available_quantity(product, shelf, 5)
         Quant._update_reserved_quantity(product, branch.lot_stock_id, 3)
         self.env.flush_all()
         Report = self.env['ff.stock.balance.report']
         domain = [('product_id', '=', product.id)]
-        branch_row = Report.with_user(employee).search(domain)
+        employee_rows = Report.with_user(employee).search(domain)
+        self.assertEqual(set(employee_rows.warehouse_id.ids), {source.id, branch.id})
+        branch_row = employee_rows.filtered(lambda row: row.warehouse_id == branch)
         self.assertEqual(branch_row.warehouse_id, branch)
         self.assertEqual(branch_row.on_hand_qty, 25)
         self.assertEqual(branch_row.reserved_qty, 3)
@@ -782,29 +789,32 @@ class TestStockTransferRequestSecurity(TransactionCase):
         source_row = Report.with_user(officer).search(domain)
         self.assertEqual(source_row.warehouse_id, source)
         self.assertEqual(source_row.on_hand_qty, 100)
+        employee_source_row = employee_rows.filtered(lambda row: row.warehouse_id == source)
+        self.assertEqual(employee_source_row.on_hand_qty, 100)
         self.assertEqual(set(Report.with_user(manager).search(domain).warehouse_id.ids),
                          set(self.env['stock.warehouse'].search([
                              ('company_id', '=', company.id), ('active', '=', True)]).ids))
         self.assertFalse(Report.with_user(unassigned).search(domain))
-        self.assertFalse(Report.with_user(employee).search(domain + [('warehouse_id', '=', source.id)]))
+        self.assertFalse(Report.with_user(employee).search(domain + [('warehouse_id', '=', other.id)]))
+        other_row = Report.sudo().search(domain + [('warehouse_id', '=', other.id)])
         with self.assertRaises(AccessError):
-            source_row.with_user(employee).read(['on_hand_qty'])
+            other_row.with_user(employee).read(['on_hand_qty'])
         with self.assertRaises(AccessError):
             branch_row.write({'on_hand_qty': 999})
         with self.assertRaises(AccessError):
             branch_row.unlink()
         with self.assertRaises(AccessError):
             Report.with_user(employee).create({'warehouse_id': branch.id, 'product_id': product.id})
-        self.assertEqual(Report.with_user(employee).search_count([('barcode', '=', '990000000001')]), 1)
+        self.assertEqual(Report.with_user(employee).search_count([('barcode', '=', '990000000001')]), 2)
         # Respect the standard export permission; do not grant it implicitly.
         with self.assertRaises(UserError):
             branch_row.export_data(['on_hand_qty', 'available_qty'])
         employee.write({'group_ids': [Command.link(self.env.ref('base.group_allow_export').id)]})
         exported = branch_row.export_data(['on_hand_qty', 'available_qty'])
         with self.assertRaises(AccessError):
-            source_row.with_user(employee).export_data(['on_hand_qty'])
+            other_row.with_user(employee).export_data(['on_hand_qty'])
         self.assertEqual(exported['datas'], [[25.0, 22.0]])
-        employee.with_company(company).property_warehouse_id = source
+        employee.sudo().write({'ff_transfer_warehouse_ids': [Command.set([source.id])]})
         reassigned = Report.with_user(employee).search(domain)
         self.assertEqual(reassigned.warehouse_id, source)
         self.assertEqual(reassigned.on_hand_qty, 100)
@@ -813,7 +823,8 @@ class TestStockTransferRequestSecurity(TransactionCase):
             branch_row.read(['on_hand_qty'])
         with self.assertRaises(AccessError):
             branch_row.export_data(['on_hand_qty'])
-        self.assertEqual(source_row.with_user(employee).read(['on_hand_qty'])[0]['on_hand_qty'], 100)
+        self.assertEqual(reassigned.with_user(employee).read(['on_hand_qty'])[0]['on_hand_qty'], 100)
+        employee.sudo().write({'ff_transfer_warehouse_ids': [Command.clear()]})
         employee.with_company(company).property_warehouse_id = False
         self.assertFalse(Report.with_user(employee).search(domain))
         with self.assertRaises(AccessError):
