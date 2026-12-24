@@ -82,3 +82,12 @@ on an isolated database copy. Warehouse read restrictions remain in force.
 - The first deployment rolled back after a redundant health probe timed out. Corrected the probe and successfully repeated the upgrade.
 - Verified installed version, Arabic menu and field help through the live ORM. Live service and HTTP health passed. No open transfer requests existed at preflight.
 - Successful pre-upgrade backup: /var/backups/odoo/stock-transfer-live-56-20261223T114303Z.
+
+## 2026-12-24 — 20.0.1.0.58 source-side discrepancy settlement
+
+- Allowed assigned users of either warehouse to open and complete return-to-source settlement for receipt discrepancies. Inventory-loss approval remains manager-only and enforced server-side.
+- Added an actionable discrepancy activity for the source shipper; synchronized existing test request `STR/2026/00022` so `test2` receives the task as well.
+- Verified Python compilation, XML parsing, translation catalog checks, and the focused discrepancy settlement/security test on `aghsan_test`. Browser verification showed the source user action and return-to-source wizard.
+- Published commit `014a59200f0415a0e8bf3801ba3ebaab7304d90a` to GitHub branch `20.0` and upgraded live database `aghsan` to `20.0.1.0.58` from `/opt/odoo/ff-stock-transfer-20.0.1.0.58-live-014a592`.
+- Live pre-upgrade backup: `/var/backups/odoo/ff-stock-transfer-live-20261224T042600Z-pre-20.0.1.0.58` (PostgreSQL custom dump, filestore archive, and Odoo config). No open transfer requests were present at preflight.
+- Verified the installed live module version, active Odoo service, and local HTTP health endpoint. Live authenticated warehouse-role UI flow was not exercised.
