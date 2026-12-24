@@ -1,5 +1,11 @@
 # Odoo 20 Engineering Log
 
+## 2026-12-24 — 20.0.1.0.63 manager destination choice
+
+- Clarified the destination field help in English and Arabic. Transfer Request Managers can select any active warehouse in the request company; regular requesters remain restricted to assigned warehouses.
+- Added a regression assertion that a manager's destination domain includes another active same-company warehouse and that changing the draft destination still validates the configured source route.
+- Static checks and runtime test status are recorded at release time. No inventory movements are created by this change.
+
 ## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.12
 
 - **Scope:** Ensure the new insufficient-stock validation is translated in Arabic.

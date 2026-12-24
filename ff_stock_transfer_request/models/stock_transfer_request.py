@@ -420,6 +420,7 @@ class StockTransferRequest(models.Model):
     destination_warehouse_id = fields.Many2one('stock.warehouse', string='Destination Warehouse', required=True,
                                                default=lambda self: self._default_destination_warehouse(),
                                                tracking=True, check_company=True,
+                                               help='Transfer request managers can choose any active warehouse in the request company. Other users are limited to their assigned request warehouses.',
                                                domain="[('id', 'in', allowed_warehouse_ids)]")
     request_date = fields.Datetime('Request Date', required=True, default=fields.Datetime.now, readonly=True)
     requested_delivery_date = fields.Date('Requested Delivery Date')

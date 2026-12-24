@@ -918,6 +918,12 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(manager_draft.destination_warehouse_id, branch)
         self.assertEqual(manager_draft.user_id, manager)
         self.assertEqual(manager_draft.state, 'draft')
+        self.assertIn(other, manager_draft.allowed_warehouse_ids)
+        # Managers can redirect a draft to any active warehouse in the same
+        # company. The route validator still chooses/validates its source.
+        manager_draft.write({'destination_warehouse_id': other.id})
+        self.assertEqual(manager_draft.destination_warehouse_id, other)
+        self.assertEqual(manager_draft.source_warehouse_id, main)
 
     def test_manual_interwarehouse_transfer_guard_preserves_native_routes(self):
         company = self.env.company

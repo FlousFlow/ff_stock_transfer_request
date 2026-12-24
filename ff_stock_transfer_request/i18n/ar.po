@@ -803,6 +803,11 @@ msgid "Destination Warehouse"
 msgstr "مخزن الوجهة"
 
 #. module: ff_stock_transfer_request
+#: model:ir.model.fields,help:ff_stock_transfer_request.field_ff_stock_transfer_request__destination_warehouse_id
+msgid "Transfer request managers can choose any active warehouse in the request company. Other users are limited to their assigned request warehouses."
+msgstr "يمكن لمديري طلبات التحويل اختيار أي مخزن نشط في شركة الطلب. يقتصر المستخدمون الآخرون على مخازن الطلبات المعيّنة لهم."
+
+#. module: ff_stock_transfer_request
 #: model:ir.model.fields,field_description:ff_stock_transfer_request.field_ff_stock_transfer_receive_wizard__discrepancy_reason
 msgid "Discrepancy Reason"
 msgstr "سبب الفرق"
