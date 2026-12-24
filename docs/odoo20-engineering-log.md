@@ -4,7 +4,9 @@
 
 - Clarified the destination field help in English and Arabic. Transfer Request Managers can select any active warehouse in the request company; regular requesters remain restricted to assigned warehouses.
 - Added a regression assertion that a manager's destination domain includes another active same-company warehouse and that changing the draft destination still validates the configured source route.
-- Static checks and runtime test status are recorded at release time. No inventory movements are created by this change.
+- Upgraded `aghsan_test` from 20.0.1.0.62 and `aghsan` from 20.0.1.0.58 to 20.0.1.0.63. Both services are active and both HTTP health endpoints returned 200.
+- On `aghsan_test`, the focused post-install run completed 3 tests with no reported failures. The live upgrade was run without the test suite. No inventory movements were created by the change.
+- Pre-upgrade database and filestore backups were validated at `/opt/odoo/backups/stock-transfer-test-pre-20.0.1.0.63-20261224T065453Z` and `/opt/odoo/backups/stock-transfer-live-pre-20.0.1.0.63-20261224T065841Z`.
 
 ## 2026-12-03 — `ff_stock_transfer_request` 20.0.1.0.12
 
