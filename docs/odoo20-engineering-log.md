@@ -113,3 +113,11 @@ on an isolated database copy. Warehouse read restrictions remain in force.
 - Upgraded `aghsan_test` after a database and filestore backup. The service and health endpoint passed.
 - Generated and opened both Excel workbooks through the ORM in a rolled-back transaction. Confirmed Arabic action names and a report column label. Browser download was not verified.
 - Compared all tracked addon files with the deployed test release before publishing.
+
+## 2026-12-29 — 20.0.1.0.65 shipment line editing and report fix
+
+- The test server traceback showed QWeb rejecting field widgets on table cells. Move field rendering into spans within the cells.
+- Allow source warehouse users to revise or delete existing lines while submitted and before stock operations exist. Reset prepared quantity on line changes and record changes in request history.
+- The first focused test exposed missing delete access. Added source-scoped delete access with the workflow guard retained.
+- Upgraded the test database after database, filestore and configuration backups. Focused ORM test passed for source edits, deletion, unauthorized edits, completed-state protection and HTML report rendering.
+- Test service and HTTP health passed. Live was not upgraded. Browser interaction and PDF generation were not verified.
