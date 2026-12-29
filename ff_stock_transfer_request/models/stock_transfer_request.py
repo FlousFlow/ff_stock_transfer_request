@@ -736,9 +736,13 @@ class StockTransferRequest(models.Model):
                 if record.state != 'submitted':
                     raise UserError(_('This request is not awaiting shipment.'))
                 for command in vals['shipment_line_ids']:
-                    if (command[0] != Command.UPDATE or command[1] not in record.line_ids.ids
-                            or set(command[2]) - {'prepared_ship_qty'}):
-                        raise AccessError(_('Only shipment quantities can be edited during preparation.'))
+                    if command[1] not in record.line_ids.ids:
+                        raise AccessError(_('Only existing request lines can be changed.'))
+                    if command[0] == Command.UPDATE:
+                        if set(command[2]) - {'product_id', 'uom_id', 'requested_qty', 'prepared_ship_qty'}:
+                            raise AccessError(_('Only shipment details can be edited during preparation.'))
+                    elif command[0] != Command.DELETE:
+                        raise AccessError(_('Only existing request lines can be changed.'))
             return super().write(vals)
         computed_fields = {
             'picking_count', 'total_requested_qty', 'total_shipped_qty', 'total_received_qty',
@@ -1363,6 +1367,13 @@ class StockTransferRequest(models.Model):
         if self.state != 'submitted':
             raise UserError(_('This request is not awaiting shipment.'))
 
+    def _check_source_line_edit(self):
+        self.ensure_one()
+        self.check_access('write')
+        self._check_shipment_preparation()
+        if self.sudo().picking_ids or self.sudo().loss_move_ids:
+            raise UserError(_('Request lines cannot be changed after stock operations have been created.'))
+
     def _claim_shipment_preparation(self):
         self._check_shipment_preparation()
         if self.prepared_by != self.env.user:
@@ -1940,7 +1951,17 @@ class StockTransferRequestLine(models.Model):
 
     def unlink(self):
         for request in self.request_id.sorted('id'):
-            request._check_draft_edit()
+            if request.state == 'submitted' and not self.env.su:
+                request._check_source_line_edit()
+            else:
+                request._check_draft_edit()
+        if not self.env.su:
+            for line in self.filtered(lambda item: item.request_id.state == 'submitted'):
+                line.request_id.message_post(
+                    body=_('Shipment preparation removed %(product)s (requested quantity: %(qty)s).',
+                           product=line.product_id.display_name, qty=line.requested_qty),
+                    subtype_xmlid='mail.mt_note',
+                )
         return super().unlink()
 
     @api.constrains('request_id', 'product_id')
@@ -1955,12 +1976,37 @@ class StockTransferRequestLine(models.Model):
                 raise ValidationError(_('A product can only appear once on a transfer request.'))
 
     def write(self, vals):
-        if not self.env.su and set(vals) - {'request_id', 'product_id', 'uom_id', 'requested_qty', 'prepared_ship_qty'}:
+        if self.env.su:
+            return super().write(vals)
+        if set(vals) - {'request_id', 'product_id', 'uom_id', 'requested_qty', 'prepared_ship_qty'}:
             raise AccessError(_('Workflow and warehouse fields can only be changed by the request actions.'))
-        if 'prepared_ship_qty' in vals and not self.env.su:
+        self.check_access('write')
+        protected = {'request_id', 'product_id', 'uom_id', 'requested_qty'}
+        changed_lines = self.browse()
+        for request in self.request_id.sorted('id'):
+            request._lock_request()
+        for line in self:
+            changed = any(
+                line[field_name].id != value if field_name in {'request_id', 'product_id', 'uom_id'}
+                else line[field_name] != value
+                for field_name, value in vals.items() if field_name in protected
+            )
+            if not changed:
+                continue
+            request = line.request_id
+            if request.state == 'submitted' and 'request_id' not in vals:
+                request._check_source_line_edit()
+                changed_lines |= line
+            else:
+                request._check_draft_edit()
+                if vals.get('request_id'):
+                    self.env['ff.stock.transfer.request'].browse(vals['request_id'])._check_draft_edit()
+        if changed_lines:
+            # A prepared quantity belongs to the previous product, unit and requested quantity.
+            vals = dict(vals, prepared_ship_qty=0.0)
+        elif 'prepared_ship_qty' in vals:
             if set(vals) - {'prepared_ship_qty'}:
                 raise AccessError(_('Only shipment quantities can be edited during preparation.'))
-            self.check_access('write')
             for request in self.request_id.sorted('id'):
                 request._claim_shipment_preparation()
             for line in self:
@@ -1970,25 +2016,16 @@ class StockTransferRequestLine(models.Model):
                     raise ValidationError(_('Shipment quantity must be between zero and the requested quantity.'))
                 if line.product_id.tracking == 'serial' and qty != int(qty):
                     raise ValidationError(_('Serial numbers require whole quantities.'))
-        protected_fields = {'request_id', 'product_id', 'uom_id', 'requested_qty'}
-        if not self.env.su and protected_fields.intersection(vals):
-            self.check_access('write')
-            parents = self.request_id
-            if vals.get('request_id'):
-                parents |= self.env['ff.stock.transfer.request'].browse(vals['request_id'])
-            for request in parents.sorted('id'):
-                request._lock_request()
-            for line in self:
-                changed = any(
-                    line[field_name].id != value if field_name in {'request_id', 'product_id', 'uom_id'}
-                    else line[field_name] != value
-                    for field_name, value in vals.items() if field_name in protected_fields
-                )
-                if changed:
-                    line.request_id._check_draft_edit()
-                    if vals.get('request_id'):
-                        self.env['ff.stock.transfer.request'].browse(vals['request_id'])._check_draft_edit()
-        return super().write(vals)
+        previous = {line.id: (line.product_id.display_name, line.requested_qty) for line in changed_lines}
+        result = super().write(vals)
+        for line in changed_lines:
+            product, qty = previous[line.id]
+            line.request_id.message_post(
+                body=_('Shipment preparation changed %(product)s (%(qty)s) to %(new_product)s (%(new_qty)s). Prepared quantity was reset.',
+                       product=product, qty=qty, new_product=line.product_id.display_name, new_qty=line.requested_qty),
+                subtype_xmlid='mail.mt_note',
+            )
+        return result
 
     @api.depends('product_id', 'uom_id', 'requested_qty', 'prepared_ship_qty',
                  'request_id.state', 'request_id.source_warehouse_id', 'request_id.can_ship')

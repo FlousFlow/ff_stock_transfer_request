@@ -454,7 +454,7 @@ class TestStockTransferRequestSecurity(TransactionCase):
         with self.assertRaises(AccessError):
             request.with_user(requester).write({'shipment_line_ids': [Command.update(request.line_ids.id, {'prepared_ship_qty': 2})]})
         with self.assertRaises(AccessError):
-            operational.write({'shipment_line_ids': [Command.update(request.line_ids.id, {'requested_qty': 3})]})
+            request.with_user(requester).write({'shipment_line_ids': [Command.update(request.line_ids.id, {'requested_qty': 3})]})
         operational.write({'shipment_line_ids': [Command.update(request.line_ids.id, {'prepared_ship_qty': 3})]})
         self.assertEqual(request.line_ids.requested_qty, 5)
         self.assertEqual(operational.shipment_line_ids.shipment_shortage_qty, 2)
@@ -1152,3 +1152,53 @@ class TestStockTransferRequestSecurity(TransactionCase):
         self.assertEqual(balances.search(domain).in_transit_qty, 0)
         self.assertEqual(balances.search(domain).on_hand_qty, 2)
         self.assertEqual(balances.search([('warehouse_id', '=', source.id), ('product_id', '=', product.id)]).on_hand_qty, 1)
+
+    def test_source_can_edit_and_remove_unshipped_lines_and_print(self):
+        company = self.env.company
+        source = self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+        company.ff_transfer_request_main_warehouse_id = source
+        destination = self.env['stock.warehouse'].create({
+            'name': 'Line Edit Destination', 'code': 'LED', 'company_id': company.id,
+        })
+        group = self.env.ref('ff_stock_transfer_request.group_transfer_request_user')
+        def make_user(login, warehouse):
+            user = self.env['res.users'].create({
+                'name': login, 'login': login, 'company_id': company.id,
+                'company_ids': [Command.set([company.id])],
+                'group_ids': [Command.set([self.env.ref('base.group_user').id, group.id])],
+            })
+            user.with_company(company).property_warehouse_id = warehouse
+            return user
+        requester = make_user('line-edit-requester', destination)
+        shipper = make_user('line-edit-shipper', source)
+        products = self.env['product.product'].create([
+            {'name': 'Line edit A', 'is_storable': True},
+            {'name': 'Line edit B', 'is_storable': True},
+        ])
+        request = self.env['ff.stock.transfer.request'].with_user(requester).create({
+            'company_id': company.id, 'source_warehouse_id': source.id,
+            'destination_warehouse_id': destination.id,
+            'line_ids': [Command.create({
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 5,
+            }) for product in products],
+        })
+        request.with_user(requester).action_submit()
+        first, second = request.line_ids
+        with self.assertRaises((AccessError, UserError)):
+            first.with_user(requester).write({'requested_qty': 3})
+        first.with_user(shipper).write({'prepared_ship_qty': 2})
+        request.with_user(shipper).write({'shipment_line_ids': [
+            Command.update(first.id, {'requested_qty': 4}),
+            Command.delete(second.id),
+        ]})
+        self.assertEqual(first.requested_qty, 4)
+        self.assertEqual(first.prepared_ship_qty, 0)
+        self.assertFalse(second.exists())
+        html, _ = self.env['ir.actions.report']._render_qweb_html(
+            'ff_stock_transfer_request.action_report_transfer_statement', request.ids)
+        self.assertIn(b'Line edit A', html)
+        request.sudo().write({'state': 'completed'})
+        with self.assertRaises((AccessError, UserError)):
+            first.with_user(shipper).write({'requested_qty': 3})
+        with self.assertRaises((AccessError, UserError)):
+            first.with_user(shipper).unlink()
