@@ -12,3 +12,4 @@ from . import stock_balance_report
 from . import warehouse_choice
 
 from . import supply_route
+from . import pos_stock_quantity

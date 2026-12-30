@@ -1,5 +1,12 @@
 # Odoo 20 Engineering Log
 
+## 2026-12-29 — live POS stock visibility
+
+- Added current warehouse `qty_available` and `free_qty` to the POS product payload.
+- Product cards and order lines now show the available quantity under the product name.
+- The POS keeps an in-session quantity projection after paid offline orders and refreshes affected products from the server after successful synchronization; stock refresh failures cannot block order sync.
+- Added a batch server endpoint and loader regression tests. Physical cashier and barcode flows remain to be validated after deployment.
+
 ## 2026-12-24 — 20.0.1.0.63 manager destination choice
 
 - Clarified the destination field help in English and Arabic. Transfer Request Managers can select any active warehouse in the request company; regular requesters remain restricted to assigned warehouses.

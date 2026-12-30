@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-inherit="point_of_sale.Orderline" t-inherit-mode="extension">
+        <xpath expr="//div[contains(@class, 'product-name')]" position="after">
+            <small t-if="this.availableStockLabel" class="ff-pos-stock-qty d-block text-muted">
+                متاح حاليًا: <t t-out="this.availableStockLabel"/>
+            </small>
+        </xpath>
+    </t>
+</templates>

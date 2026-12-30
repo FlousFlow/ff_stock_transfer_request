@@ -39,6 +39,11 @@ and manager-only performance reporting are included.
     ],
     'demo': [],
     'images': ['static/description/banner.jpg'],
+    'assets': {
+        'point_of_sale._assets_pos': [
+            'ff_stock_transfer_request/static/src/app/**/*',
+        ],
+    },
     'installable': True,
     'application': True,
 }
