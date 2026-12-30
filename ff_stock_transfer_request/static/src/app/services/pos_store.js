@@ -56,7 +56,7 @@ patch(PosStore.prototype, {
     async syncAllOrders(...args) {
         const options = args[0] || {};
         const pending = this.getPendingOrder();
-        const candidateOrders = options.orders || [...pending.create, ...pending.update];
+        const candidateOrders = options.orders || [...pending.orderToCreate, ...pending.orderToUpdate];
         const result = await super.syncAllOrders(...args);
         if (result instanceof Error || !Array.isArray(result)) {
             this.ffStockApplyOfflineOrders(candidateOrders);
