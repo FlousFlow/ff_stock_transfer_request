@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.68',
+    'version': '20.0.1.0.69',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """
@@ -39,11 +39,6 @@ and manager-only performance reporting are included.
     ],
     'demo': [],
     'images': ['static/description/banner.jpg'],
-    'assets': {
-        'point_of_sale._assets_pos': [
-            'ff_stock_transfer_request/static/src/app/**/*',
-        ],
-    },
     'installable': True,
     'application': True,
 }
