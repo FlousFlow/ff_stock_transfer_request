@@ -2,8 +2,15 @@
 <templates id="template" xml:space="preserve">
     <t t-inherit="point_of_sale.ProductCard" t-inherit-mode="extension">
         <xpath expr="//div[contains(@class, 'product-name')]" position="after">
-            <small t-if="this.stockQuantityLabel" class="ff-pos-stock-qty text-muted">
-                متاح: <t t-out="this.stockQuantityLabel"/>
+            <small class="d-block px-1 text-muted" t-if="(this.props.product.product_tmpl_id || this.props.product).free_qty !== undefined">
+                متاح: <t t-out="(this.props.product.product_tmpl_id || this.props.product).ff_pos_qty ?? (this.props.product.product_tmpl_id || this.props.product).free_qty"/>
+            </small>
+        </xpath>
+    </t>
+    <t t-inherit="point_of_sale.Orderline" t-inherit-mode="extension">
+        <xpath expr="//div[contains(@class, 'line-details')]" position="after">
+            <small class="text-muted" t-if="this.line.product_id &&amp;&amp; (this.line.product_id.product_tmpl_id || this.line.product_id).free_qty !== undefined">
+                متاح: <t t-out="(this.line.product_id.product_tmpl_id || this.line.product_id).ff_pos_qty ?? (this.line.product_id.product_tmpl_id || this.line.product_id).free_qty"/>
             </small>
         </xpath>
     </t>
