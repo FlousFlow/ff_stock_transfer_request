@@ -15,7 +15,13 @@ class ProductTemplate(models.Model):
     @api.model
     def _load_pos_data_read(self, records, config):
         values = super()._load_pos_data_read(records, config)
-        pos_config = self.env["pos.config"].browse(config).exists()
+        # Odoo passes a pos.config recordset to _load_pos_data_read in some
+        # versions, while older flows may pass its integer id. Never feed the
+        # recordset itself to browse()/SQL; normalize both forms explicitly.
+        if getattr(config, "_name", None) == "pos.config":
+            pos_config = config.exists()
+        else:
+            pos_config = self.env["pos.config"].browse(config).exists()
         warehouse = pos_config.picking_type_id.warehouse_id
         if not warehouse or not values:
             return values
@@ -33,7 +39,10 @@ class ProductTemplate(models.Model):
 
     @api.model
     def get_pos_stock_quantities(self, product_tmpl_ids, config_id):
-        config = self.env["pos.config"].browse(config_id).exists()
+        if getattr(config_id, "_name", None) == "pos.config":
+            config = config_id.exists()
+        else:
+            config = self.env["pos.config"].browse(config_id).exists()
         if not config:
             return {}
         products = self.browse(product_tmpl_ids).exists().filtered(
