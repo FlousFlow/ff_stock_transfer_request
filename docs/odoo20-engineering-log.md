@@ -128,3 +128,9 @@ on an isolated database copy. Warehouse read restrictions remain in force.
 - The first focused test exposed missing delete access. Added source-scoped delete access with the workflow guard retained.
 - Upgraded the test database after database, filestore and configuration backups. Focused ORM test passed for source edits, deletion, unauthorized edits, completed-state protection and HTML report rendering.
 - Test service and HTTP health passed. Live was not upgraded. Browser interaction and PDF generation were not verified.
+
+## 2027-01-02 — 20.0.1.0.73 request-line keyboard entry
+
+- Added a scoped many2one field widget for draft transfer request product and requested-unit cells. Enter after keyboard selection advances product to unit and unit to quantity; Enter on a closed unit dropdown opens it. Quantity Enter retains Odoo's standard next-row behavior and moves focus to the next row's product.
+- Loaded the widget in the backend asset bundle and limited its use to the draft request line list.
+- Training UI verified product-to-unit, unit dropdown opening and selection, quantity focus, and next-row creation. Production remains unchanged.

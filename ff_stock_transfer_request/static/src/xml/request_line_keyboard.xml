@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ff_stock_transfer_request.TransferRequestKeyboardMany2OneField">
+        <div
+            class="o_ff_transfer_request_keyboard_field"
+            t-on-keydown.capture="this.onFieldKeydownCapture"
+            t-on-pointerdown.capture="this.onFieldPointerdownCapture"
+        >
+            <Many2One t-props="this.m2oProps"/>
+        </div>
+    </t>
+    <t t-name="ff_stock_transfer_request.TransferRequestKeyboardFloatField">
+        <div t-on-keydown.capture="this.onQuantityKeydownCapture">
+            <FloatField t-props="this.props"/>
+        </div>
+    </t>
+</templates>

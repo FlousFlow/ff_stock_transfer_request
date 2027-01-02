@@ -105,10 +105,10 @@
                             </field>
                             <field name="line_ids" readonly="not can_edit" invisible="can_ship">
                                 <list editable="bottom" decoration-warning="has_discrepancy">
-                                    <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
+                                    <field name="product_id" widget="ff_transfer_request_keyboard_m2o" options="{'no_create': True, 'no_open': True}"/>
                                     <field name="allowed_uom_ids" column_invisible="1"/>
-                                    <field name="uom_id" string="Requested Unit" options="{'no_create': True, 'no_open': True}"/>
-                                    <field name="requested_qty"/>
+                                    <field name="uom_id" widget="ff_transfer_request_keyboard_m2o" string="Requested Unit" options="{'no_create': True, 'no_open': True}"/>
+                                    <field name="requested_qty" widget="ff_transfer_request_keyboard_float"/>
                                     <field name="stock_uom_id" column_invisible="parent.state in ('draft', 'submitted')" readonly="1"/>
                                     <field name="shipped_qty" column_invisible="parent.state in ('draft', 'submitted')" readonly="1"/>
                                     <field name="received_qty" column_invisible="parent.state in ('draft', 'submitted')" readonly="1"/>

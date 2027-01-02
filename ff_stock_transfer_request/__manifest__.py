@@ -1,6 +1,6 @@
 {
     'name': 'Stock Transfer Requests',
-    'version': '20.0.1.0.71',
+    'version': '20.0.1.0.73',
     'category': 'Inventory/Inventory',
     'summary': 'Controlled branch replenishment requests using native stock operations',
     'description': """
@@ -40,6 +40,11 @@ and manager-only performance reporting are included.
     'demo': [],
     'images': ['static/description/banner.jpg'],
     'assets': {
+        'web.assets_backend': [
+            'ff_stock_transfer_request/static/src/js/request_line_keyboard.js',
+            'ff_stock_transfer_request/static/src/xml/request_line_keyboard.xml',
+            'ff_stock_transfer_request/static/src/scss/request_line_keyboard.scss',
+        ],
         'point_of_sale._assets_pos': [
             'ff_stock_transfer_request/static/src/app/components/product_card.xml',
             'ff_stock_transfer_request/static/src/app/services/pos_store.js',
