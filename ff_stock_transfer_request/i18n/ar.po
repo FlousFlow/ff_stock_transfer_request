@@ -3838,3 +3838,13 @@ msgstr "تم تعديل %(product)s (%(qty)s) إلى %(new_product)s (%(new_qty)
 #: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.view_transfer_request_form
 msgid "Review the products and quantities before shipping. Changes are recorded in the request history."
 msgstr "راجع المنتجات والكميات قبل الشحن. يتم تسجيل التعديلات في سجل الطلب."
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "Requested Qty (Selected UoM)"
+msgstr "الكمية المطلوبة بوحدة الطلب"
+
+#. module: ff_stock_transfer_request
+#: model_terms:ir.ui.view,arch_db:ff_stock_transfer_request.report_transfer_statement
+msgid "Stock UoM / Qty"
+msgstr "وحدة المخزون / الكمية"

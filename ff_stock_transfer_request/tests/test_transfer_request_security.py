@@ -1175,11 +1175,14 @@ class TestStockTransferRequestSecurity(TransactionCase):
             {'name': 'Line edit A', 'is_storable': True},
             {'name': 'Line edit B', 'is_storable': True},
         ])
+        dozen_uom = self.env.ref('uom.product_uom_dozen')
         request = self.env['ff.stock.transfer.request'].with_user(requester).create({
             'company_id': company.id, 'source_warehouse_id': source.id,
             'destination_warehouse_id': destination.id,
             'line_ids': [Command.create({
-                'product_id': product.id, 'uom_id': product.uom_id.id, 'requested_qty': 5,
+                'product_id': product.id,
+                'uom_id': (dozen_uom if product == products[0] else product.uom_id).id,
+                'requested_qty': 5,
             }) for product in products],
         })
         request.with_user(requester).action_submit()
@@ -1197,6 +1200,10 @@ class TestStockTransferRequestSecurity(TransactionCase):
         html, _ = self.env['ir.actions.report']._render_qweb_html(
             'ff_stock_transfer_request.action_report_transfer_statement', request.ids)
         self.assertIn(b'Line edit A', html)
+        self.assertIn(b'Requested Qty (Selected UoM)', html)
+        self.assertIn(b'Stock UoM / Qty', html)
+        self.assertIn(first.uom_id.display_name.encode(), html)
+        self.assertIn(b'48.00', html)
         request.sudo().write({'state': 'completed'})
         with self.assertRaises((AccessError, UserError)):
             first.with_user(shipper).write({'requested_qty': 3})
